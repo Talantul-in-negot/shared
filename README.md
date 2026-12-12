@@ -2,12 +2,18 @@
 
 Cod comun pentru aplicațiile Talantul în negot, publicat la `https://talantul-in-negot.github.io/shared/`.
 
-## robotel.v1.js
+## robotel.v2.js — asistentul (robotelul)
 
-Robotelul (asistentul) din colțul aplicațiilor. Fiecare aplicație îi dă propriile date:
+Folosit de `ro`, `romana`, `matematica` și `engleza`.
+
+**Motorul comun face:** mascota (butonul cu robotul), fereastra de întrebări, sugestiile, deschiderea și închiderea (inclusiv cu Escape), robotul 3D (three.js) cu reacții, salut și privire spre întrebarea nouă.
+
+**Fiecare aplicație păstrează:** ce răspunde robotul (căutarea în lecții, cardurile, întrebările frecvente) și, dacă vrea, propriul HTML și CSS al ferestrei.
+
+### Varianta simplă (fereastra și stilurile implicite) — ca în `ro`
 
 ```html
-<script src="https://talantul-in-negot.github.io/shared/robotel.v1.js"></script>
+<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js"></script>
 <script>
   if (window.Robotel) Robotel.init({
     glosar:   [['termen', 'tab', 'text de căutat pe pagină', 'definiție']],
@@ -19,6 +25,30 @@ Robotelul (asistentul) din colțul aplicațiilor. Fiecare aplicație îi dă pro
 </script>
 ```
 
-Opțiuni în plus: `titlu`, `subtitlu`, `placeholder`, `negasit`, `nota`, `treiD` (robot 3D, implicit `true`).
+### Varianta completă (aplicația își păstrează aspectul) — ca în `romana`, `matematica`, `engleza`
 
-**Atenție:** o modificare aici se vede în toate aplicațiile care folosesc fișierul. Schimbările care nu sunt compatibile cu versiunea veche merg într-un fișier nou (`robotel.v2.js`).
+```js
+Robotel.init({
+  stil: false,                          // fără stilurile implicite, aplicația are CSS-ul ei
+  panou: `<div class="..."> ... </div>`, // HTML-ul ferestrei; părțile se marchează cu data-rb:
+                                        // fata, inchide, sugestii, form, intrebare, raspuns
+  mascota: '.mascot',                   // element sau selector; altfel motorul își face butonul
+  svg: '<svg>…</svg>',                  // robotul desenat, folosit când nu merge 3D
+  clasaSugestie: 'askq', clasa3D: 'bot3d',
+  marime: { mic: 72, mare: 116, fata: [46, 52] },
+  priveste: { in: '#app', nou: '.q', tinta: null },
+  sugestii: () => [...],                // listă sau funcție, apelată la deschidere
+  raspunde: (q, R) => ({ noduri: [...], gasit: true }),   // null = tratat, nu afișa nimic
+  intrebare: q => nod,                  // bula cu întrebarea
+  laDeschidere: R => {}, laInchidere: R => {},
+});
+```
+
+API: `Robotel.open()`, `close()`, `toggle()`, `ask(q)`, `say(q, noduri)`, `react('happy' | 'worry' | 'sad' | 'ok')`, `lookAt(el)`. Nume vechi păstrate: `window.HELPER`, `window.ROBOTEL`.
+
+### Reguli
+
+- O modificare în `robotel.v2.js` apare imediat în **toate** aplicațiile. După fiecare modificare, deschide fiecare aplicație și încearcă robotelul.
+- O schimbare care nu mai e compatibilă cu aplicațiile existente merge într-un fișier nou (`robotel.v3.js`); aplicațiile trec pe rând.
+- `robotel.v1.js` e versiunea veche, nu mai e folosită; rămâne doar ca să nu strice pagini salvate în cache.
+- `germana` și `interviu` sunt aplicații React, cu asistentul lor; nu folosesc acest fișier.
