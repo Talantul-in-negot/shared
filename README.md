@@ -21,9 +21,17 @@ Folosit de `ro`, `romana`, `matematica` și `engleza`.
     sugestii: ['Întrebare sugerată'],
     deschide: tab => { /* cum schimbă aplicația fila */ },
     zona:     'main section.active',
+    // opțional: baza de cunoștințe în care caută când nu e nimic în glosar / FAQ
+    cunostinte: () => [{ tab, kind: 'Teorie', term: 'titlu', text: 'conținut', el: elementul, sub: true }],
   });
 </script>
 ```
+
+Ordinea răspunsului: glosarul (termenul se potrivește după rădăcina cuvintelor, deci „subiectul inclus” găsește „subiect inclus”) → întrebările frecvente → căutarea în baza de cunoștințe, cu „Vezi și”.
+
+### Căutarea comună: `Robotel.cauta(items, întrebare, opțiuni)`
+
+Dă scor fiecărei noțiuni după cuvintele din întrebare, comparate după rădăcină: titlul valorează 4, titlul lecției 2, textul 1, plus 3 dacă se găsesc toate cuvintele. O folosesc toate cele patru aplicații. Opțiuni: `norm`, `stem`, `stop`, `minLen`, `campuri: { t, l, x }` (numele câmpurilor), `bonus(x, toks)` (puncte în plus specifice aplicației: temă, termen exact, subsecțiune). Întoarce `{ toks, hits }`, cu cel mai bun rezultat primul. `Robotel.vezisi(hits, n)` alege rezultatele apropiate pentru „Vezi și”.
 
 ### Varianta completă (aplicația își păstrează aspectul) — ca în `romana`, `matematica`, `engleza`
 
@@ -48,6 +56,7 @@ API: `Robotel.open()`, `close()`, `toggle()`, `ask(q)`, `say(q, noduri)`, `react
 
 ### Reguli
 
+- Aplicațiile încarcă motorul cu `robotel.v2.js?v=N`. Când adaugi ceva de care o aplicație are nevoie, crește `N` în aplicațiile respective, ca browserele să nu folosească motorul vechi din cache.
 - O modificare în `robotel.v2.js` apare imediat în **toate** aplicațiile. După fiecare modificare, deschide fiecare aplicație și încearcă robotelul.
 - O schimbare care nu mai e compatibilă cu aplicațiile existente merge într-un fișier nou (`robotel.v3.js`); aplicațiile trec pe rând.
 - `robotel.v1.js` e versiunea veche, nu mai e folosită; rămâne doar ca să nu strice pagini salvate în cache.

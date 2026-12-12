@@ -72,6 +72,8 @@
   .helper-q:empty{display:none}
   .helper-card{background:#f4f7fd;border-radius:14px;padding:9px 11px;margin:6px 0}
   .helper-card p{margin:.3em 0 .5em;font-size:.9rem}
+  .helper-kind{font-size:.72rem;color:var(--muted,#6b7394);margin:2px 0}
+  .helper-card b{display:block}
   .helper-note{margin:0;padding:4px 12px 8px;font-size:.72rem;color:var(--muted,#6b7394);text-align:center}
   :where(.helper-pop) :where(.btn){border:none;background:#2f6fd6;color:#fff;padding:9px 14px;border-radius:8px;font-size:.95rem;cursor:pointer;margin:4px 4px 4px 0}
   :where(.helper-pop) :where(.btn.sec){background:#e7ecf8;color:var(--ink,#1f2a5a)}
@@ -86,6 +88,38 @@
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ş/g, 's').replace(/ţ/g, 't').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const stem = (w, sufixe) => { for (const suf of (sufixe || ['ului', 'ilor', 'elor', 'ul', 'le', 'ii', 'ei', 'ea', 'a', 'e', 'i'])) if (w.endsWith(suf) && w.length - suf.length >= 4) return w.slice(0, -suf.length); return w; };
   const cut = (s, n) => s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s;
+  const STOP = new Set(('ce este e sunt lui care cum unde cand cat cate cati de da in la pe cu si sau un o ar al ale ai fi are am nu se mi imi spune spuneti arata explica explicatie despre mai ceva vreau vrei stiu numeste numesc inseamna ma poti poate pot fac face fie dintre intre pentru ca cine ceea acest aceasta lectia lectie notiunea notiune').split(' '));
+
+  /* Căutarea comună: dă scor fiecărei noțiuni după cuvintele din întrebare (comparate după rădăcină).
+     items: [{ term, text, lt? }] deja normalizate (lt = titlul lecției, opțional).
+     o: { norm, stem, stop, minLen (cuvinte mai lungi de atât), campuri: {t, l, x}, bonus(x, toks, at) }
+     Întoarce { toks, hits } cu hits sortate (cel mai bun primul); fiecare hit e o copie a noțiunii + sc, idx. */
+  function cauta(items, query, o) {
+    o = Object.assign({ norm, stem: w => stem(w), stop: STOP, minLen: 2, campuri: {} }, o || {});
+    const f = Object.assign({ t: 'term', l: 'lt', x: 'text' }, o.campuri);
+    const toks = o.norm(query).split(' ').filter(w => w.length > o.minLen && !o.stop.has(w)).map(o.stem);
+    if (!toks.length) return { toks, hits: [] };
+    const at = (txt, k) => (' ' + (txt || '')).includes(' ' + k);
+    const hits = [];
+    const pass = relaxed => items.forEach((x, idx) => {
+      let matched = 0, sc = 0;
+      toks.forEach(k => {
+        const a = at(x[f.t], k), b = at(x[f.l], k), c = at(x[f.x], k);
+        if (a || b || c) matched++;
+        sc += (a ? 4 : 0) + (b ? 2 : 0) + (c ? 1 : 0);
+      });
+      if (relaxed ? !toks.some(k => at(x[f.t], k) || at(x[f.l], k)) : matched < (toks.length <= 2 ? toks.length : Math.ceil(toks.length * 2 / 3)) || !sc) return;
+      if (matched === toks.length) sc += 3;
+      if (o.bonus) sc += o.bonus(x, toks, at) || 0;
+      hits.push(Object.assign({}, x, { sc, idx }));
+    });
+    pass(false);
+    if (!hits.length && toks.length > 1) pass(true);
+    hits.sort((a, b) => b.sc - a.sc || a.idx - b.idx);
+    return { toks, hits };
+  }
+  // „Vezi și”: alte rezultate apropiate de primul (cel puțin 60% din scorul lui)
+  const vezisi = (hits, n, same) => hits.filter((x, i) => i > 0 && !(same && same(x, hits[0])) && x.sc >= hits[0].sc * 0.6).slice(0, n);
   const h = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
     for (const k in (attrs || {})) { if (k === 'class') e.className = attrs[k]; else if (k.startsWith('on')) e[k] = attrs[k]; else e.setAttribute(k, attrs[k]); }
@@ -102,7 +136,7 @@
     <div class="helper-out" data-rb="raspuns" aria-live="polite"></div>
     <p class="helper-note">{nota}</p></div>`;
 
-  const R = { v: 2, h, norm, stem, cut, svg: ROBOT, open() {}, close() {}, toggle() {}, ask() {}, say() {}, react() {} };
+  const R = { v: 2, h, norm, stem, cut, cauta, vezisi, stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, ask() {}, say() {}, react() {} };
   let started = false;
 
   R.init = function (cfg) {
@@ -161,16 +195,51 @@
     function card(def, entry) {
       return h('div', { class: 'helper-card' }, h('p', {}, def), entry[1] && cfg.deschide ? h('button', { type: 'button', class: 'btn sec', onclick: () => { goTo(entry); if (innerWidth < 700) close(); } }, '📍 Du-mă la răspuns') : null);
     }
+    // termenul din glosar se potrivește dacă toate cuvintele lui apar în întrebare (după rădăcină:
+    // „subiectul inclus” → subiect inclus); la egalitate câștigă termenul cu mai multe cuvinte
+    const words = s => norm(s).split(' ').filter(Boolean);
+    function glosarHit(q) {
+      const n = norm(q), qs = new Set(words(q).map(w => stem(w)));
+      const ok = g => words(g[0]).every(w => qs.has(stem(w))) || n.includes(norm(g[0]));
+      return cfg.glosar.filter(ok).sort((a, b) => words(b[0]).length - words(a[0]).length || b[0].length - a[0].length)[0];
+    }
+    // baza de cunoștințe (opțională): cfg.cunostinte() → [{ tab, term, text, el, kind }], construită o dată
+    let KB = null;
+    const kb = () => KB || (KB = (cfg.cunostinte ? cfg.cunostinte() : []).map(x => Object.assign({}, x, { raw: x, term: norm(x.term), text: norm(x.text), lt: norm(x.kind || '') })));
+    function arata(x) {
+      if (cfg.deschide && x.tab) cfg.deschide(x.tab);
+      setTimeout(() => {
+        const el = x.el; if (!el || !el.isConnected) return;
+        el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+        el.classList.remove('flash-found'); void el.offsetWidth; el.classList.add('flash-found');
+      }, 80);
+      if (innerWidth < 700) close();
+    }
+    function kbCard(x, big) {
+      const r = x.raw;
+      return h('div', { class: 'helper-card' }, r.kind ? h('div', { class: 'helper-kind' }, r.kind) : null, h('b', {}, r.term),
+        h('p', {}, big ? cut(r.text, 320) : cut(r.text, 120)),
+        h('button', { type: 'button', class: 'btn sec', onclick: () => arata(r) }, big ? '📍 Du-mă la răspuns' : 'Vezi în aplicație →'));
+    }
     function raspunsImplicit(q) {
       const n = norm(q);
       const faq = cfg.faq.find(f => f[0].test(n));
-      const hit = cfg.glosar.filter(g => n.includes(norm(g[0]))).sort((a, b) => b[0].length - a[0].length)[0];
+      const hit = glosarHit(q);
       const noduri = [];
       if (hit) noduri.push(card(hit[3], hit));
       else if (faq) noduri.push(card(faq[2], ['', faq[1]]));
-      if (!noduri.length) noduri.push(h('div', { class: 'helper-card' }, h('p', {}, cfg.negasit)));
+      else {
+        const r = cauta(kb(), q, { bonus: x => x.sub ? 1 : 0 }); // subsecțiunile (h3) sunt mai precise
+        if (r.hits.length) {
+          noduri.push(kbCard(r.hits[0], true));
+          const more = vezisi(r.hits, 2, (a, b) => a.raw.el === b.raw.el || a.raw.el.contains(b.raw.el) || b.raw.el.contains(a.raw.el));
+          if (more.length) noduri.push(h('p', { class: 'helper-kind' }, 'Vezi și:'), ...more.map(x => kbCard(x, false)));
+        }
+      }
+      const gasit = noduri.length > 0;
+      if (!gasit) noduri.push(h('div', { class: 'helper-card' }, h('p', {}, cfg.negasit)));
       hop();
-      return { noduri, gasit: !!(hit || faq) };
+      return { noduri, gasit };
     }
 
     // ---------- întrebări ----------
