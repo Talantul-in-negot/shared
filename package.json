@@ -1,0 +1,7 @@
+{
+  "name": "talantul-shared",
+  "private": true,
+  "description": "Module comune pentru aplicatiile Talantul. package.json exista doar pentru teste (jsdom, folosit de aplicatiile fara build).",
+  "scripts": { "test": "node --test tests/" },
+  "devDependencies": { "jsdom": "^25.0.1" }
+}

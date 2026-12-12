@@ -226,3 +226,8 @@ Recompense.aplica(stare, { tip: 'zi' }, o);                    // doar zilele la
 Fiecare apel întoarce `{ xp, nivelNou, insigne }`; aplicația le anunță cum vrea. `engleza` ține câte o stare pe elev, în `xp_<elev>`. La prima deschidere copiază progresul din `prof_<elev>`, iar `prof_<elev>` rămâne ținut la zi, ca rezervă și pentru clasament.
 
 Teste: `node --test tests/recompense.test.js`.
+
+## Teste
+
+- `npm install` (o dată, aduce jsdom) apoi `node --test tests/*.test.js`.
+- `tests/pagina.mjs` încarcă un `index.html` într-un browser simulat (jsdom), cu modulele comune luate din acest folder, ca aplicațiile fără build (`ro`, `engleza`) să-și testeze exercițiile, verificarea răspunsurilor și progresul: `node --test tests/*.test.mjs` în folderul aplicației (depozitele trebuie să stea alături).
