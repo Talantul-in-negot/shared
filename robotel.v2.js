@@ -503,6 +503,10 @@
       const urmareste = e => { mx = e.clientX; my = e.clientY; if (clock() < lockT) return; BOTS.forEach(x => aim(x, mx, my)); };
       addEventListener('pointermove', urmareste, { passive: true });
       addEventListener('pointerdown', urmareste, { passive: true });
+      // pe telefon, când glisezi, browserul preia gestul ca derulare și oprește evenimentele pointer (pointercancel): touchmove continuă
+      const atingere = e => { const p = e.touches && e.touches[0]; if (p) urmareste(p); };
+      addEventListener('touchstart', atingere, { passive: true });
+      addEventListener('touchmove', atingere, { passive: true });
       if (cfg.priveste) {
         const root = document.querySelector(cfg.priveste.in || 'body') || document.body;
         new MutationObserver(() => {
