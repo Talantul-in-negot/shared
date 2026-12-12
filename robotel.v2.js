@@ -356,7 +356,7 @@
       const r = x.raw;
       return h('div', { class: 'helper-card' }, r.kind ? h('div', { class: 'helper-kind' }, r.kind) : null, h('b', {}, r.term),
         h('p', {}, big ? cut(r.text, 320) : cut(r.text, 120)),
-        h('button', { type: 'button', class: 'btn sec', onclick: () => arata(r) }, big ? '📍 Du-mă la răspuns' : 'Vezi în aplicație →'));
+        r.buton === false ? null : h('button', { type: 'button', class: 'btn sec', onclick: () => arata(r) }, big ? '📍 Du-mă la răspuns' : 'Vezi în aplicație →')); // buton:false = conținut de citit aici, nu un loc din pagină
     }
     function raspunsImplicit(q) {
       const n = norm(q);
@@ -369,7 +369,7 @@
         const r = cauta(kb(), q, { bonus: x => x.sub ? 1 : 0 }); // subsecțiunile (h3) sunt mai precise
         if (r.hits.length) {
           noduri.push(kbCard(r.hits[0], true));
-          const more = vezisi(r.hits, 2, (a, b) => a.raw.el === b.raw.el || a.raw.el.contains(b.raw.el) || b.raw.el.contains(a.raw.el));
+          const more = vezisi(r.hits, 2, (a, b) => a.raw === b.raw || !!(a.raw.el && b.raw.el && (a.raw.el === b.raw.el || a.raw.el.contains(b.raw.el) || b.raw.el.contains(a.raw.el)))); // elementele din pagină se compară pe el; cunoștințele fără el (text pur) pe identitate
           if (more.length) noduri.push(h('p', { class: 'helper-kind' }, 'Vezi și:'), ...more.map(x => kbCard(x, false)));
         }
       }
@@ -383,6 +383,7 @@
       return { noduri, gasit };
     }
 
+    R.implicit = raspunsImplicit; // aplicația poate trata întâi cazurile ei și lăsa restul răspunsului implicit (glosar, întrebări frecvente, cunoștințe)
     // ---------- întrebări ----------
     const bubble = cfg.intrebare || (q => h('div', { class: 'helper-q' }, q));
     function say(q, noduri) {
