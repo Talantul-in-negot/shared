@@ -92,12 +92,50 @@
 
   /* Căutarea comună: dă scor fiecărei noțiuni după cuvintele din întrebare (comparate după rădăcină).
      items: [{ term, text, lt? }] deja normalizate (lt = titlul lecției, opțional).
-     o: { norm, stem, stop, minLen (cuvinte mai lungi de atât), campuri: {t, l, x}, bonus(x, toks, at) }
+     o: { norm, stem, stop, minLen (cuvinte mai lungi de atât), campuri: {t, l, x}, bonus(x, toks, at), sinonime }
+     Încearcă și: (1) corectarea cuvintelor scrise greșit (cele care nu apar nicăieri, apropiate de un cuvânt din conținut),
+     (2) sinonimele (grupuri de expresii echivalente, vezi Robotel.variante).
      Întoarce { toks, hits } cu hits sortate (cel mai bun primul); fiecare hit e o copie a noțiunii + sc, idx. */
-  function cauta(items, query, o) {
-    o = Object.assign({ norm, stem: w => stem(w), stop: STOP, minLen: 2, campuri: {} }, o || {});
-    const f = Object.assign({ t: 'term', l: 'lt', x: 'text' }, o.campuri);
-    const toks = o.norm(query).split(' ').filter(w => w.length > o.minLen && !o.stop.has(w)).map(o.stem);
+
+  // distanța Damerau-Levenshtein (inserare, ștergere, înlocuire, schimbare de două litere alăturate)
+  function dist(a, b) {
+    const m = a.length, n = b.length;
+    if (Math.abs(m - n) > 2) return 9;
+    const d = [];
+    for (let i = 0; i <= m; i++) d[i] = [i];
+    for (let j = 1; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[m][n];
+  }
+  const VOC = new WeakMap();
+  function vocabular(items, f) {
+    let v = VOC.get(items);
+    if (!v || v.n !== items.length) {
+      const cnt = new Map();
+      items.forEach(x => [f.t, f.l, f.x].forEach(k => String(x[k] || '').split(' ').forEach(w => { if (w.length > 2) cnt.set(w, (cnt.get(w) || 0) + 1); })));
+      v = { n: items.length, cnt, words: [...cnt.keys()] };
+      VOC.set(items, v);
+    }
+    return v;
+  }
+  // un cuvânt care nu începe nicăieri un cuvânt din conținut e înlocuit cu cel mai apropiat cuvânt din conținut
+  function corecteaza(k, items, o, f) {
+    if (k.length < 4) return k;
+    const v = vocabular(items, f);
+    if (v.words.some(w => w.startsWith(k))) return k;
+    const maxd = k.length >= 12 ? 2 : 1; // o greșeală; două doar la cuvinte foarte lungi (altfel „interjecția” ar deveni „interdicție”)
+    let best = null, bd = 9, bc = 0;
+    for (const w of v.words) {
+      const s = o.stem(w), ds = dist(k, s), dw = dist(k, w), d = Math.min(ds, dw), c = v.cnt.get(w);
+      if (d <= maxd && (d < bd || (d === bd && c > bc))) { best = ds <= dw ? s : w; bd = d; bc = c; }
+    }
+    return best || k;
+  }
+  function ruleaza(items, query, o, f) {
+    const toks = o.norm(query).split(' ').filter(w => w.length > o.minLen && !o.stop.has(w)).map(o.stem).map(k => corecteaza(k, items, o, f));
     if (!toks.length) return { toks, hits: [] };
     const at = (txt, k) => (' ' + (txt || '')).includes(' ' + k);
     const hits = [];
@@ -115,8 +153,61 @@
     });
     pass(false);
     if (!hits.length && toks.length > 1) pass(true);
-    hits.sort((a, b) => b.sc - a.sc || a.idx - b.idx);
     return { toks, hits };
+  }
+  function cauta(items, query, o) {
+    o = Object.assign({ norm, stem: w => stem(w), stop: STOP, minLen: 2, campuri: {} }, o || {});
+    const f = Object.assign({ t: 'term', l: 'lt', x: 'text' }, o.campuri);
+    const vars = variante(query, o);
+    if (vars.length === 1) {
+      const r = ruleaza(items, query, o, f);
+      r.hits.sort((a, b) => b.sc - a.sc || a.idx - b.idx);
+      return r;
+    }
+    const merged = new Map(); let toks;
+    vars.forEach((qs, i) => {
+      const r = ruleaza(items, qs, o, f);
+      if (!i) toks = r.toks;
+      r.hits.forEach(x => { const p = merged.get(x.idx); if (!p || x.sc > p.sc) merged.set(x.idx, x); });
+    });
+    return { toks, hits: [...merged.values()].sort((a, b) => b.sc - a.sc || a.idx - b.idx) };
+  }
+
+  /* Sinonime: grupuri de expresii echivalente, ex. [['subiect omis', 'subiect neexprimat']].
+     Dacă întrebarea conține o expresie din grup (după rădăcină), se mai încearcă o întrebare cu fiecare altă expresie.
+     Întoarce lista de întrebări de încercat, prima fiind cea originală. */
+  function variante(query, o) {
+    o = o || {};
+    const nm = o.norm || norm, st = o.stem || (w => stem(w)), groups = o.sinonime || R.sin || [];
+    const out = [query];
+    if (!groups.length) return out;
+    const words = nm(query).split(' ').filter(Boolean), qst = words.map(w => st(w));
+    groups.forEach(g => g.forEach((phrase, i) => {
+      const fst = nm(phrase).split(' ').filter(Boolean).map(w => st(w));
+      const used = new Set();
+      if (!fst.length || !fst.every(s => { const j = qst.findIndex((x, p) => x === s && !used.has(p)); if (j < 0) return false; used.add(j); return true; })) return;
+      const rest = words.filter((w, j) => !used.has(j)).join(' ');
+      g.forEach((alt, j) => { if (j !== i) out.push((rest + ' ' + nm(alt)).trim()); });
+    }));
+    return [...new Set(out)];
+  }
+
+  /* „Voiai să întrebi…?”: cele mai apropiate expresii de întrebare, după asemănarea literelor (grupuri de 3).
+     cand: [{ label, n }] (n = textul normalizat al etichetei). Întoarce până la `max` etichete. */
+  const tri = s => { const t = '  ' + s + ' ', r = new Set(); for (let i = 0; i < t.length - 2; i++) r.add(t.slice(i, i + 3)); return r; };
+  function apropiate(cand, query, max) {
+    const qn = norm(query).split(' ').filter(w => w.length > 2 && !STOP.has(w)).join(' ');
+    if (!qn) return [];
+    const qt = tri(qn), qw = qn.split(' ');
+    const scored = cand.map(c => {
+      const ct = tri(c.n); let inter = 0; qt.forEach(t => { if (ct.has(t)) inter++; });
+      let sc = inter / (qt.size + ct.size - inter);
+      if (qw.some(w => c.n.split(' ').some(x => x.startsWith(w) || (w.length > 3 && dist(w, x) <= 1)))) sc += 0.3;
+      return { label: c.label, sc };
+    }).filter(x => x.sc >= 0.34).sort((a, b) => b.sc - a.sc);
+    const seen = new Set(), out = [];
+    for (const x of scored) { const k = norm(x.label); if (seen.has(k)) continue; seen.add(k); out.push(x.label); if (out.length >= (max || 3)) break; }
+    return out;
   }
   // „Vezi și”: alte rezultate apropiate de primul (cel puțin 60% din scorul lui)
   const vezisi = (hits, n, same) => hits.filter((x, i) => i > 0 && !(same && same(x, hits[0])) && x.sc >= hits[0].sc * 0.6).slice(0, n);
@@ -136,7 +227,7 @@
     <div class="helper-out" data-rb="raspuns" aria-live="polite"></div>
     <p class="helper-note">{nota}</p></div>`;
 
-  const R = { v: 2, h, norm, stem, cut, cauta, vezisi, stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, ask() {}, say() {}, react() {} };
+  const R = { v: 2, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, ask() {}, say() {}, react() {} };
   let started = false;
 
   R.init = function (cfg) {
@@ -151,6 +242,8 @@
       marime: { mic: 64, mare: 100, fata: [40, 46] }, priveste: null, treiD: true,
     }, cfg || {});
     if (cfg.svg !== ROBOT) R.svg = cfg.svg;
+    if (cfg.sinonime) R.sin = cfg.sinonime;
+    R.clasaSug = cfg.clasaSugestie;
 
     if (cfg.stil) document.head.prepend(h('style', { id: 'robotel-css' }, CSS)); // primul, ca aplicația să-l poată suprascrie
 
@@ -192,17 +285,28 @@
         }
       }, 80);
     }
+    // „Voiai să întrebi…?”: butoane cu cele mai apropiate expresii (sau, fără potriviri, cu sugestiile aplicației)
+    function voiaiSa(cand, q, rezerva) {
+      let lab = cand ? apropiate(cand, q, 3) : [];
+      const lab0 = lab;
+      if (!lab.length && rezerva) lab = rezerva.slice(0, 3);
+      if (!lab.length) return null;
+      return h('div', { class: 'helper-card' }, h('p', {}, lab0.length ? 'Voiai să întrebi:' : 'Poți încerca, de exemplu:'), ...lab.map(l => h('button', { type: 'button', class: cfg.clasaSugestie, onclick: () => ask(l) }, l)));
+    }
+    R.voiaiSa = voiaiSa;
     function card(def, entry) {
       return h('div', { class: 'helper-card' }, h('p', {}, def), entry[1] && cfg.deschide ? h('button', { type: 'button', class: 'btn sec', onclick: () => { goTo(entry); if (innerWidth < 700) close(); } }, '📍 Du-mă la răspuns') : null);
     }
     // termenul din glosar se potrivește dacă toate cuvintele lui apar în întrebare (după rădăcină:
     // „subiectul inclus” → subiect inclus); la egalitate câștigă termenul cu mai multe cuvinte
     const words = s => norm(s).split(' ').filter(Boolean);
-    function glosarHit(q) {
+    function glosarHit1(q) {
       const n = norm(q), qs = new Set(words(q).map(w => stem(w)));
       const ok = g => words(g[0]).every(w => qs.has(stem(w))) || n.includes(norm(g[0]));
       return cfg.glosar.filter(ok).sort((a, b) => words(b[0]).length - words(a[0]).length || b[0].length - a[0].length)[0];
     }
+    // întâi întrebarea originală, apoi variantele cu sinonime
+    function glosarHit(q) { let best = null; for (const v of variante(q)) { const g = glosarHit1(v); if (g && (!best || words(g[0]).length > words(best[0]).length)) best = g; } return best; } // cea mai specifică potrivire (mai multe cuvinte) câștigă; la egalitate, întrebarea originală
     // baza de cunoștințe (opțională): cfg.cunostinte() → [{ tab, term, text, el, kind }], construită o dată
     let KB = null;
     const kb = () => KB || (KB = (cfg.cunostinte ? cfg.cunostinte() : []).map(x => Object.assign({}, x, { raw: x, term: norm(x.term), text: norm(x.text), lt: norm(x.kind || '') })));
@@ -237,7 +341,11 @@
         }
       }
       const gasit = noduri.length > 0;
-      if (!gasit) noduri.push(h('div', { class: 'helper-card' }, h('p', {}, cfg.negasit)));
+      if (!gasit) {
+        const cand = kb().map(x => ({ label: cut(x.raw.term, 60), n: x.term })).concat(cfg.glosar.map(g => ({ label: g[0].charAt(0).toUpperCase() + g[0].slice(1), n: norm(g[0]) })));
+        const sug = voiaiSa(cand, q) || (cfg.sugestii.length ? voiaiSa(null, q, typeof cfg.sugestii === 'function' ? cfg.sugestii() : cfg.sugestii) : null);
+        noduri.push(h('div', { class: 'helper-card' }, h('p', {}, cfg.negasit)), ...(sug ? [sug] : []));
+      }
       hop();
       return { noduri, gasit };
     }

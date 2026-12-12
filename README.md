@@ -27,11 +27,13 @@ Folosit de `ro`, `romana`, `matematica` și `engleza`.
 </script>
 ```
 
+Opțional, `sinonime: [['subiect omis', 'subiect neexprimat', 'subiect inclus']]`: grupuri de expresii echivalente; o întrebare cu una dintre ele e căutată și cu celelalte (scrie-le fără diacritice). Când sunt mai multe potriviri în glosar, câștigă cea mai specifică.
+
 Ordinea răspunsului: glosarul (termenul se potrivește după rădăcina cuvintelor, deci „subiectul inclus” găsește „subiect inclus”) → întrebările frecvente → căutarea în baza de cunoștințe, cu „Vezi și”.
 
 ### Căutarea comună: `Robotel.cauta(items, întrebare, opțiuni)`
 
-Dă scor fiecărei noțiuni după cuvintele din întrebare, comparate după rădăcină: titlul valorează 4, titlul lecției 2, textul 1, plus 3 dacă se găsesc toate cuvintele. O folosesc toate cele patru aplicații. Opțiuni: `norm`, `stem`, `stop`, `minLen`, `campuri: { t, l, x }` (numele câmpurilor), `bonus(x, toks)` (puncte în plus specifice aplicației: temă, termen exact, subsecțiune). Întoarce `{ toks, hits }`, cu cel mai bun rezultat primul. `Robotel.vezisi(hits, n)` alege rezultatele apropiate pentru „Vezi și”.
+Dă scor fiecărei noțiuni după cuvintele din întrebare, comparate după rădăcină: titlul valorează 4, titlul lecției 2, textul 1, plus 3 dacă se găsesc toate cuvintele. O folosesc toate cele patru aplicații. Opțiuni: `norm`, `stem`, `stop`, `minLen`, `campuri: { t, l, x }` (numele câmpurilor), `bonus(x, toks)` (puncte în plus specifice aplicației: temă, termen exact, subsecțiune). Cuvintele scrise cu o greșeală (o literă în plus, lipsă, greșită sau două inversate) se corectează singure după cuvintele din conținut; cuvintele corecte, chiar dacă lipsesc din aplicație, nu se schimbă. Întoarce `{ toks, hits }`, cu cel mai bun rezultat primul. `Robotel.vezisi(hits, n)` alege rezultatele apropiate pentru „Vezi și”.
 
 ### Varianta completă (aplicația își păstrează aspectul) — ca în `romana`, `matematica`, `engleza`
 
@@ -61,3 +63,7 @@ API: `Robotel.open()`, `close()`, `toggle()`, `ask(q)`, `say(q, noduri)`, `react
 - O schimbare care nu mai e compatibilă cu aplicațiile existente merge într-un fișier nou (`robotel.v3.js`); aplicațiile trec pe rând.
 - `robotel.v1.js` e versiunea veche, nu mai e folosită; rămâne doar ca să nu strice pagini salvate în cache.
 - `germana` și `interviu` sunt aplicații React, cu asistentul lor; nu folosesc acest fișier.
+
+### „Voiai să întrebi…?”
+
+Când nu se găsește nimic, `Robotel.voiaiSa(candidați, întrebare)` (candidați: `[{ label, n }]`, `n` = textul normalizat) întoarce un bloc cu până la 3 butoane cu cele mai apropiate expresii; fără potriviri apropiate nu se arată nimic. Răspunsul implicit îl folosește singur; aplicațiile cu răspuns propriu îl apelează în ramura „nu am găsit”.
