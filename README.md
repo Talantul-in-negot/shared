@@ -90,3 +90,35 @@ Ordinea: întrebări frecvente → rezultatul căutării (doar dacă scorul e �
 - **Reacția robotului:** după fiecare răspuns care întoarce `gasit` (true/false), `ask()` pune singur robotul pe `happy` / `worry`. `laRaspuns: (gasit, q) => …` e cârligul aplicației pentru animațiile ei (de ex. mascota 2D).
 - **Salutul:** `salut: 'text'` (și opțional `salutNod: text => nod`) apare când panoul se deschide gol; nu pune clasa `answered`, deci sugestiile rămân la vedere.
 - **Sugestii după pagină:** `sugestii` poate fi o funcție, apelată la fiecare deschidere.
+
+---
+
+## Aplicația de lecții: `lectii.v1.js`
+
+Nucleul comun al aplicațiilor pe lecții (acum `romana` și `matematica`): pagina de start, unități/capitole, lecții cu teorie, flashcarduri și exerciții, teme, glosar, recapitulare, fișe printabile și progres. O materie are doar datele (`data.js`, `themes.js`) și un `app.js` scurt cu setările ei.
+
+```html
+<script src="data.js"></script>
+<script src="themes.js"></script>
+<script src="https://talantul-in-negot.github.io/shared/lectii.v1.js?v=1"></script>
+<script src="app.js"></script>
+```
+
+```js
+Lectii.start({
+  cheie: 'rom6-v1',                      // cheia din localStorage: NU o schimba, altfel elevii își pierd progresul
+  titlu: 'Limba română – clasa a VI-a',
+  rich: (text, { h }) => nod,            // opțional: cum se desenează textul marcat (marcaje, formule)
+  plain: text => text,                   // opțional: textul fără marcaje (pentru sortare și căutare)
+  exList: (t, eticheta, { h, rich }) => [...],  // opțional: cum se afișează exemplele
+  legenda: ({ h, rich }) => nod,         // opțional: legenda marcajelor, sub teoria care le folosește
+  acelasiRaspuns: (scris, corect, q) => bool,   // opțional: compararea răspunsurilor scrise (implicit: fără diacritice și majuscule)
+  butoaneAcasa: ({ h }) => [noduri],     // opțional: butoanele principale de pe pagina de start
+  rute: { practice: (id, { h, render, runQuiz }) => {…} },  // opțional: pagini proprii, la #/practice/…
+  texte: { unit: 'Capitolul', abr: 'C', … },  // opțional: textele care diferă (vezi TEXTE în lectii.v1.js)
+});
+```
+
+Câmpurile din date care se termină în `M` (`textM`, `qM`, `optionsM`, `frontM` …) sunt versiunea marcată a textului și au prioritate când există.
+
+Testare după o modificare: comparația paginilor versiune veche / nouă (aceeași sămânță pentru `Math.random`) și testul `matematica/tests/e2e.browser.js`, care rezolvă prin interfață toate seturile.
