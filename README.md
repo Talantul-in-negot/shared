@@ -67,3 +67,26 @@ API: `Robotel.open()`, `close()`, `toggle()`, `ask(q)`, `say(q, noduri)`, `react
 ### „Voiai să întrebi…?”
 
 Când nu se găsește nimic, `Robotel.voiaiSa(candidați, întrebare)` (candidați: `[{ label, n }]`, `n` = textul normalizat) întoarce un bloc cu până la 3 butoane cu cele mai apropiate expresii; fără potriviri apropiate nu se arată nimic. Răspunsul implicit îl folosește singur; aplicațiile cu răspuns propriu îl apelează în ramura „nu am găsit”.
+
+### Răspunsul unei aplicații cu logică proprie: `Robotel.compune(o)`
+
+Pentru aplicațiile care își scriu singure răspunsul (`raspunde`): scheletul e comun, cardurile rămân ale aplicației.
+
+```js
+raspunde: q => Robotel.compune({
+  q, faq: FAQ,                 // FAQ: [{ k: /regex/, … }], se potrivește pe întrebarea normalizată (sau dă `n` dacă ai normalizarea ta)
+  hits: search(q),             // rezultatele căutării, cel mai bun primul, cu .sc
+  pre: [...], post: [...],     // noduri puse înainte / după rezultate
+  prag: 7, nVezi: 3, same: (a, b) => a.term === b.term,
+  carduri: { faq: f => nod, hit: (x, mare) => nod, eticheta: (text, fel) => nod, nimic: () => nod },
+  cand: () => [{ label, n }],  // pentru „Voiai să întrebi…?”, calculat doar când nu se găsește nimic
+}),
+```
+
+Ordinea: întrebări frecvente → rezultatul căutării (doar dacă scorul e ≥ `prag`, când există și întrebare frecventă) → „Vezi și” → „nu am găsit” + „Voiai să întrebi…?”. Întoarce `{ noduri, gasit }`.
+
+### Comune, fără cod în aplicații
+
+- **Reacția robotului:** după fiecare răspuns care întoarce `gasit` (true/false), `ask()` pune singur robotul pe `happy` / `worry`. `laRaspuns: (gasit, q) => …` e cârligul aplicației pentru animațiile ei (de ex. mascota 2D).
+- **Salutul:** `salut: 'text'` (și opțional `salutNod: text => nod`) apare când panoul se deschide gol; nu pune clasa `answered`, deci sugestiile rămân la vedere.
+- **Sugestii după pagină:** `sugestii` poate fi o funcție, apelată la fiecare deschidere.

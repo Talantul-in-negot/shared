@@ -294,6 +294,37 @@
       return h('div', { class: 'helper-card' }, h('p', {}, lab0.length ? 'Voiai să întrebi:' : 'Poți încerca, de exemplu:'), ...lab.map(l => h('button', { type: 'button', class: cfg.clasaSugestie, onclick: () => ask(l) }, l)));
     }
     R.voiaiSa = voiaiSa;
+    /* Scheletul comun al unui răspuns de aplicație: întrebări frecvente → rezultatul căutării (doar dacă e destul de bun)
+       → „Vezi și” → „nu am găsit” cu „Voiai să întrebi…?”. Aplicația dă datele și felul de a desena cardurile.
+       o: { q, faq: [{k: regex, …}], hits (cel mai bun primul, cu .sc), pre: [noduri puse primele], post: [noduri după rezultate],
+            prag (scorul sub care căutarea cedează în fața întrebării frecvente, 7), nVezi (3), same(a, b) (rezultate de același fel),
+            carduri: { faq(f), hit(x, mare), eticheta(text, fel: 'gasit'|'vezi'), nimic() → noduri }, cand: [{label, n}] pentru „Voiai să întrebi…?” }
+       Întoarce { noduri, gasit }; reacția robotului o face ask() singur, după gasit. */
+    function compune(o) {
+      const n = o.n != null ? o.n : norm(o.q || ''), C = o.carduri || {}; // o.n: întrebarea deja normalizată de aplicație (dacă are normalizarea ei)
+      const et = C.eticheta || (x => h('p', { class: 'helper-kind' }, x));
+      const faq = (o.faq || []).find(f => f.k.test(n)) || null;
+      let hits = o.hits || [];
+      const pre = (o.pre || []).filter(Boolean), out = [...pre];
+      if (faq) out.push(C.faq(faq));
+      if (faq && hits.length && hits[0].sc < (o.prag == null ? 7 : o.prag)) hits = [];
+      if (hits.length) {
+        if (!faq) out.push(et('Am găsit asta:', 'gasit'));
+        out.push(C.hit(hits[0], !faq));
+        const more = vezisi(hits, o.nVezi || 3, o.same || ((a, b) => a.term === b.term));
+        if (more.length) out.push(et('Vezi și:', 'vezi'), ...more.map(x => C.hit(x, false)));
+      }
+      const gasit = !!(pre.length || faq || hits.length);
+      out.push(...(o.post || []).filter(Boolean));
+      if (!out.length) {
+        out.push(...[].concat(C.nimic ? C.nimic() : h('div', { class: 'helper-card' }, h('p', {}, cfg.negasit))));
+        const cand = typeof o.cand === 'function' ? o.cand() : o.cand; // leneș: se calculează doar când nu s-a găsit nimic
+        const sug = cand && voiaiSa(cand, o.q);
+        if (sug) out.push(sug);
+      }
+      return { noduri: out, gasit };
+    }
+    R.compune = compune;
     function card(def, entry) {
       return h('div', { class: 'helper-card' }, h('p', {}, def), entry[1] && cfg.deschide ? h('button', { type: 'button', class: 'btn sec', onclick: () => { goTo(entry); if (innerWidth < 700) close(); } }, '📍 Du-mă la răspuns') : null);
     }
@@ -343,10 +374,10 @@
       const gasit = noduri.length > 0;
       if (!gasit) {
         const cand = kb().map(x => ({ label: cut(x.raw.term, 60), n: x.term })).concat(cfg.glosar.map(g => ({ label: g[0].charAt(0).toUpperCase() + g[0].slice(1), n: norm(g[0]) })));
-        const sug = voiaiSa(cand, q) || (cfg.sugestii.length ? voiaiSa(null, q, typeof cfg.sugestii === 'function' ? cfg.sugestii() : cfg.sugestii) : null);
+        const sugLista = typeof cfg.sugestii === 'function' ? cfg.sugestii() : cfg.sugestii;
+        const sug = voiaiSa(cand, q) || (sugLista.length ? voiaiSa(null, q, sugLista) : null);
         noduri.push(h('div', { class: 'helper-card' }, h('p', {}, cfg.negasit)), ...(sug ? [sug] : []));
       }
-      hop();
       return { noduri, gasit };
     }
 
@@ -363,6 +394,8 @@
       if (!r) return; // tratat de aplicație (de ex. un sfat), nu afișăm nimic
       if (input) input.value = q;
       say(q, r.noduri || []);
+      if (typeof r.gasit === 'boolean') react(r.gasit ? 'happy' : 'worry'); // reacția robotului, la fel în toate aplicațiile
+      if (cfg.laRaspuns) cfg.laRaspuns(!!r.gasit, q);
     }
     function drawChips() {
       if (!chips) return;
@@ -374,6 +407,7 @@
       BOTS.forEach(b => b.wave(clock()));
       drawChips();
       document.body.classList.add('helper-open');
+      if (cfg.salut && !out.firstChild) out.replaceChildren(cfg.salutNod ? cfg.salutNod(cfg.salut) : h('div', { class: 'helper-card' }, h('p', {}, cfg.salut))); // fără clasa answered: sugestiile rămân la vedere
       if (cfg.laDeschidere) cfg.laDeschidere(R);
       if (input) setTimeout(() => input.focus({ preventScroll: true }), 50);
     }
