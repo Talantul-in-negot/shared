@@ -31,8 +31,8 @@
 (function () {
   'use strict';
   // three.js stă lângă motor (shared/vendor), pe același site cu aplicațiile: nicio sursă din afară nu rulează în pagini.
-  const THREE_URL = ((document.currentScript && document.currentScript.src) || 'https://talantul-in-negot.github.io/shared/robotel.v2.js').replace(/[^/]*$/, '') + 'vendor/three.r128.min.js';
-  if (window.Robotel && window.Robotel.v === 2) return;
+  const THREE_URL = ((typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || 'https://talantul-in-negot.github.io/shared/robotel.v2.js').replace(/[^/]*$/, '') + 'vendor/three.r128.min.js';
+  if (typeof window !== 'undefined' && window.Robotel && window.Robotel.v === 2) return;
 
   const CSS = `
   .mascot{position:fixed;right:14px;bottom:calc(var(--navh,0px) + 10px);z-index:40;width:70px;height:78px;border:0;background:transparent;
@@ -534,5 +534,6 @@
     return R;
   };
 
-  window.Robotel = R;
+  if (typeof window !== 'undefined') window.Robotel = R;
+  if (typeof module === 'object' && module.exports) module.exports = R; // Node: testele căutării și folosirea din aplicații cu build (interviu)
 })();
