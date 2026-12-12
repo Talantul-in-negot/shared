@@ -485,7 +485,7 @@
     const visible = el => el.isConnected && el.offsetWidth > 0;
     let mx = innerWidth / 2, my = innerHeight / 2, lockT = 0;
     const aim = (x, px, py) => { const r = x.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; x.look = Math.max(-1, Math.min(1, (px - cx) / 350)); x.lookY = Math.max(-1, Math.min(1, (py - cy) / 300)); };
-    // robotul se uită ~2,8 s la un element (de ex. la o întrebare nouă), apoi revine la mouse
+    // robotul se uită ~2,8 s la un element (de ex. la o întrebare nouă), apoi revine la mouse sau deget
     function lookAt(el) {
       if (!el || !BOTS.length) return;
       const r = el.getBoundingClientRect(), px = r.left + Math.min(r.width / 2, 160), py = r.top + r.height / 2;
@@ -499,7 +499,10 @@
       if (!big) return;
       mascot.replaceChildren(big.el); mascot.classList.add(cfg.clasa3D);
       if (small) face.replaceChildren(small.el);
-      addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; if (clock() < lockT) return; BOTS.forEach(x => aim(x, mx, my)); });
+      // mouse, deget sau stylus: robotul se uită după punctul atins (pe telefon, cât timp degetul e pe ecran și la fiecare atingere)
+      const urmareste = e => { mx = e.clientX; my = e.clientY; if (clock() < lockT) return; BOTS.forEach(x => aim(x, mx, my)); };
+      addEventListener('pointermove', urmareste, { passive: true });
+      addEventListener('pointerdown', urmareste, { passive: true });
       if (cfg.priveste) {
         const root = document.querySelector(cfg.priveste.in || 'body') || document.body;
         new MutationObserver(() => {
