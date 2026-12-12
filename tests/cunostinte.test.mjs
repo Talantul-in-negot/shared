@@ -63,3 +63,17 @@ test('un element din pagină își păstrează butonul (comportamentul vechi)', 
   assert.match(out.textContent, /Du-mă la răspuns/);
   w2.close();
 });
+
+test('titlul ferestrei se poate schimba (Salut nume) și reveni la cel din configurare', () => {
+  const w3 = new JSDOM('<!doctype html><body><main><p>x</p></main></body>', { runScripts: 'outside-only', pretendToBeVisual: true }).window;
+  w3.eval(sursa);
+  w3.Robotel.init({ treiD: false, titlu: 'Întreabă robotelul' });
+  const titlu = () => w3.document.querySelector('.helper-title strong').textContent;
+  assert.equal(titlu(), 'Întreabă robotelul');
+  w3.Robotel.titlu('Salut Ana!');
+  assert.equal(titlu(), 'Salut Ana!');
+  assert.equal(w3.document.querySelector('.helper-pop').getAttribute('aria-label'), 'Salut Ana!');
+  w3.Robotel.titlu(null);
+  assert.equal(titlu(), 'Întreabă robotelul');
+  w3.close();
+});

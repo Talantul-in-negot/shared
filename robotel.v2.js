@@ -229,7 +229,7 @@
     <div class="helper-out" data-rb="raspuns" aria-live="polite"></div>
     <p class="helper-note">{nota}</p></div>`;
 
-  const R = { v: 2, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, ask() {}, say() {}, react() {} };
+  const R = { v: 2, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, titlu() {}, ask() {}, say() {}, react() {} };
   let started = false;
 
   R.init = function (cfg) {
@@ -268,6 +268,9 @@
       mascot.innerHTML = cfg.svg.replace(/width="46" height="52"/, 'width="60" height="68"');
       document.body.append(mascot);
     }
+    // titlul ferestrei (ex. „Salut Ana!” când aplicația știe numele); fără argument revine la titlul din configurare
+    const titlu0 = cfg.titlu, titEl = pop.querySelector('.helper-title strong');
+    R.titlu = x => { const s = x || titlu0; if (titEl) titEl.textContent = s; pop.setAttribute('aria-label', s); };
     const hop = () => { if (!ownMascot) return; mascot.classList.remove('hop'); void mascot.offsetWidth; mascot.classList.add('hop'); };
     const moodClass = m => { if (!ownMascot) return; mascot.classList.remove('happy', 'worry'); if (m && m !== 'ok') mascot.classList.add(m); };
 
