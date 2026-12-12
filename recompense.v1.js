@@ -12,7 +12,11 @@
  *   });
  *
  * O insignă se câștigă fie când cand(stare, ev) e adevărat, fie după ce numara(ev) a fost adevărat de „prag” ori.
- * ev: { tip: 'raspuns', ok, mod, q } sau { tip: 'final', mod, pct, nota, right, total }. */
+ * ev: { tip: 'raspuns', ok, mod, q } sau { tip: 'final', mod, pct, nota, right, total }.
+ * Pentru aplicațiile cu jocuri proprii (de ex. engleza), motorul se folosește și fără pagină:
+ *   Recompense.aplica(stare, ev, { niveluri, insigne, comune: false })
+ *   ev în plus: { tip: 'xp', n } (XP din afara întrebărilor), { tip: 'insigna', id } (acordată de aplicație),
+ *   { tip: 'zi' } (doar ține socoteala zilelor la rând). comune: false = doar insignele aplicației. */
 (function () {
   // un parcurs perfect prin toate lecțiile unei materii dă ~10.000 XP; repetarea și testele duc mai departe
   const NIVELURI = [[0, 'Începător'], [100, 'Explorator'], [300, 'Cercetător'], [600, 'Isteț'], [1000, 'Harnic'], [1600, 'Priceput'], [2500, 'Expert'], [4000, 'Maestru'], [6000, 'Campion'], [9000, 'Legendă']];
@@ -39,7 +43,7 @@
   }
   // aplică un eveniment; întoarce ce s-a câștigat: { xp, nivelNou, insigne: [...] }
   function aplica(st, ev, o = {}) {
-    const praguri = o.niveluri || NIVELURI, lista = INSIGNE.concat(o.insigne || []), azi = o.azi || ziua(new Date());
+    const praguri = o.niveluri || NIVELURI, lista = (o.comune === false ? [] : INSIGNE).concat(o.insigne || []), azi = o.azi || ziua(new Date());
     const n0 = nivel(st.xp, praguri).i;
     let xp = 0;
     // orice răspuns ține seria de zile
@@ -53,14 +57,15 @@
     } else if (ev.tip === 'final') {
       if (ev.mod === 'exersare' && ev.total >= 5 && ev.pct === 100) xp = 20;
       if (ev.mod === 'test' && ev.nota >= 9.5) xp = 30;
-    }
+    } else if (ev.tip === 'xp') xp = Math.max(0, ev.n | 0);
     st.xp += xp;
     const noi = [];
     lista.forEach(b => {
       if (st.insigne[b.id]) return;
       let da = false;
-      if (b.numara) { if (b.numara(ev)) st.c[b.id] = (st.c[b.id] || 0) + 1; da = (st.c[b.id] || 0) >= (b.prag || 1); }
-      else da = !!b.cand(st, ev);
+      if (ev.tip === 'insigna' && ev.id === b.id) da = true;
+      else if (b.numara) { if (b.numara(ev)) st.c[b.id] = (st.c[b.id] || 0) + 1; da = (st.c[b.id] || 0) >= (b.prag || 1); }
+      else if (b.cand) da = !!b.cand(st, ev);
       if (da) { st.insigne[b.id] = azi; noi.push(b.id); }
     });
     const n1 = nivel(st.xp, praguri).i;
@@ -76,8 +81,8 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function start(cfg) {
-    const o = { niveluri: cfg.niveluri || NIVELURI, insigne: cfg.insigne || [] };
-    const lista = INSIGNE.concat(o.insigne);
+    const o = { niveluri: cfg.niveluri || NIVELURI, insigne: cfg.insigne || [], comune: cfg.comune };
+    const lista = (o.comune === false ? [] : INSIGNE).concat(o.insigne);
     const citeste = () => { try { return JSON.parse(localStorage.getItem(cfg.cheie)) || {}; } catch (e) { return {}; } };
     const salveaza = () => { try { localStorage.setItem(cfg.cheie, JSON.stringify(st)); } catch (e) { /* fără stocare: doar în sesiunea asta */ } };
     const st = Object.assign(nou(), citeste());

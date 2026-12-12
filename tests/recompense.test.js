@@ -71,3 +71,23 @@ test('insignele materiei: numărate până la prag', () => {
   R.aplica(st, gen, { azi: ZI, insigne });
   assert.ok(R.aplica(st, gen, { azi: ZI, insigne }).insigne.includes('antrenat'));
 });
+
+test('aplicații cu jocuri proprii: XP direct, insigne acordate de aplicație, doar insignele lor', () => {
+  const LV = [[0, 'Începător'], [100, 'Explorator'], [250, 'Detectiv de verbe']];
+  const insigne = [{ id: 'first', nume: 'Primul pas', cand: st => st.ok >= 1 }, { id: 't10', nume: 'Fulger' }];
+  const o = { niveluri: LV, insigne, comune: false, azi: ZI };
+  const st = R.nou();
+  assert.deepStrictEqual(R.aplica(st, { tip: 'xp', n: 120 }, o), { xp: 120, nivelNou: 1, insigne: [] });
+  assert.deepStrictEqual(R.aplica(st, { tip: 'insigna', id: 't10' }, o).insigne, ['t10']);
+  assert.deepStrictEqual(R.aplica(st, { tip: 'insigna', id: 't10' }, o).insigne, [], 'o singură dată');
+  assert.deepStrictEqual(R.aplica(st, { tip: 'insigna', id: 'necunoscuta' }, o).insigne, []);
+  const r = R.aplica(st, raspuns(true), o);
+  assert.deepStrictEqual(r.insigne, ['first'], 'fără insignele comune (primul, serie5 …)');
+  assert.equal(R.aplica(st, { tip: 'xp', n: -5 }, o).xp, 0);
+});
+
+test('{ tip: "zi" } ține doar socoteala zilelor', () => {
+  const st = R.nou(); st.zile = { ultima: '2026-12-11', serie: 4, max: 4 };
+  const r = R.aplica(st, { tip: 'zi' }, { azi: ZI });
+  assert.equal(r.xp, 0); assert.equal(st.zile.serie, 5); assert.equal(st.xp, 0);
+});

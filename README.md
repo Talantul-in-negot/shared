@@ -190,10 +190,10 @@ Ordinea contează: `stil.v1.css` și `fun.v1.css` **înaintea** fișierelor CSS 
 
 ## Recompense: `recompense.v1.js`
 
-XP, niveluri, insigne și zile la rând, comune aplicațiilor. Modulul ascultă evenimentele playerului de exerciții (`exercitii:raspuns`, `exercitii:final`), deci exercițiile nu se schimbă. Acum îl folosesc `romana`, `matematica` și `ro`.
+XP, niveluri, insigne și zile la rând, comune aplicațiilor. Modulul ascultă evenimentele playerului de exerciții (`exercitii:raspuns`, `exercitii:final`), deci exercițiile nu se schimbă. Acum îl folosesc `romana`, `matematica`, `ro` și `engleza`.
 
 ```html
-<script src="https://talantul-in-negot.github.io/shared/recompense.v1.js?v=1"></script>
+<script src="https://talantul-in-negot.github.io/shared/recompense.v1.js?v=2"></script>
 ```
 
 ```js
@@ -210,5 +210,17 @@ Recompense.start({
 **Insigne comune:** Primul pas, Serie de 5, Serie de 10, Fără greșeală, Test de 10, 3 zile la rând, O săptămână, 100 corecte. Fiecare aplicație poate adăuga insignele ei: `cand(stare, ev)` sau `numara(ev)` cu `prag`.
 
 La apăsarea plăcuței se deschide panoul cu nivelul, zilele la rând, recordurile și raftul de insigne. Ce se câștigă deodată (la finalul unui test) se anunță într-o singură notificare grupată.
+
+**Aplicații cu jocuri și interfață proprie (`engleza`):** folosesc doar motorul, fără plăcuță și panou.
+
+```js
+const o = { niveluri: LV, insigne: [...], comune: false };    // nivelurile și insignele aplicației, fără cele comune
+Recompense.aplica(stare, { tip: 'raspuns', ok, mod }, o);      // ca la player
+Recompense.aplica(stare, { tip: 'xp', n: 50 }, o);             // XP din afara întrebărilor (cartonașe, șef, povestiri)
+Recompense.aplica(stare, { tip: 'insigna', id: 't10' }, o);    // insignă acordată de aplicație
+Recompense.aplica(stare, { tip: 'zi' }, o);                    // doar zilele la rând, la deschidere
+```
+
+Fiecare apel întoarce `{ xp, nivelNou, insigne }`; aplicația le anunță cum vrea. `engleza` ține câte o stare pe elev, în `xp_<elev>`. La prima deschidere copiază progresul din `prof_<elev>`, iar `prof_<elev>` rămâne ținut la zi, ca rezervă și pentru clasament.
 
 Teste: `node --test tests/recompense.test.js`.
