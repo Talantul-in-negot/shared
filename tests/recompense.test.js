@@ -91,3 +91,12 @@ test('{ tip: "zi" } ține doar socoteala zilelor', () => {
   const r = R.aplica(st, { tip: 'zi' }, { azi: ZI });
   assert.equal(r.xp, 0); assert.equal(st.zile.serie, 5); assert.equal(st.xp, 0);
 });
+
+test('NIVELURI_APP: pragurile englezei sunt într-un singur loc, crescătoare și pornesc de la 0', () => {
+  const lv = R.NIVELURI_APP.engleza;
+  assert.equal(lv[0][0], 0);
+  assert.ok(lv.length >= 5);
+  for (let i = 1; i < lv.length; i++) assert.ok(lv[i][0] > lv[i - 1][0], 'praguri crescătoare');
+  assert.equal(R.nivel(0, lv).i, 0);
+  assert.equal(R.nivel(lv.at(-1)[0] + 1, lv).i, lv.length - 1);
+});

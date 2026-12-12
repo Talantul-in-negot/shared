@@ -19,6 +19,8 @@
  *   { tip: 'zi' } (doar ține socoteala zilelor la rând). comune: false = doar insignele aplicației. */
 (function () {
   // un parcurs perfect prin toate lecțiile unei materii dă ~10.000 XP; repetarea și testele duc mai departe
+  // pragurile proprii ale unor aplicații (cheia = numele aplicației), ca să stea într-un singur loc: aplicația și pagina principală le citesc de aici
+  const NIVELURI_APP = { engleza: [[0,'Începător'],[100,'Explorator'],[250,'Detectiv de verbe'],[450,'Scriitor de propoziții'],[700,'Expert Past Simple'],[1000,'Maestru'],[1400,'Legendă']] };
   const NIVELURI = [[0, 'Începător'], [100, 'Explorator'], [300, 'Cercetător'], [600, 'Isteț'], [1000, 'Harnic'], [1600, 'Priceput'], [2500, 'Expert'], [4000, 'Maestru'], [6000, 'Campion'], [9000, 'Legendă']];
   const INSIGNE = [
     { id: 'primul', ic: '👣', nume: 'Primul pas', desc: 'Primul răspuns corect', cand: st => st.ok >= 1 },
@@ -73,7 +75,7 @@
   }
 
   if (typeof document === 'undefined') { // în node: doar motorul, pentru teste
-    module.exports = { v: 1, nou, aplica, nivel, ziua, ieri, NIVELURI, INSIGNE };
+    module.exports = { v: 1, nou, aplica, nivel, ziua, ieri, NIVELURI, NIVELURI_APP, INSIGNE };
     return;
   }
 
@@ -217,5 +219,5 @@
     document.head.append(s);
   }
 
-  window.Recompense = { v: 1, start, nou, aplica, nivel, ziua, ieri, NIVELURI, INSIGNE };
+  window.Recompense = { v: 1, start, nou, aplica, nivel, ziua, ieri, NIVELURI, NIVELURI_APP, INSIGNE };
 })();
