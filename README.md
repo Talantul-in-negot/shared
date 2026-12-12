@@ -4,7 +4,7 @@ Cod comun pentru aplicațiile Talantul în negot, publicat la `https://talantul-
 
 ## robotel.v2.js — asistentul (robotelul)
 
-Folosit de `ro`, `romana`, `matematica`, `engleza` și `citim-impreuna`. Aplicațiile React folosesc doar căutarea: `interviu` încarcă fișierul în `index.html` și apelează `window.Robotel.cauta` (fără fereastra și mascota comune). În Node, `require('./robotel.v2.js')` dă același obiect, pentru teste: `node --test tests/cautare.test.js`.
+Folosit de `ro`, `romana`, `matematica`, `engleza` și `citim-impreuna`. Aplicațiile React folosesc doar căutarea: `interviu` încarcă fișierul în `index.html` și apelează `window.Robotel.cauta` (fără fereastra și mascota comune). `germana` (PWA) îl încarcă abia când o căutare nu găsește nimic și folosește doar `Robotel.apropiate` („Voiai să spui…?” pentru greșeli de scriere); căutarea ei în dicționarul german rămâne a ei, iar `runtimeCaching` din `vite.config.ts` îl ține pentru offline. În Node, `require('./robotel.v2.js')` dă același obiect, pentru teste: `node --test tests/cautare.test.js`.
 
 **Robotul 3D** folosește three.js r128 din `shared/vendor/three.r128.min.js` (aceeași amprentă sha512 ca pe cdnjs și npm), încărcat de lângă `robotel.v2.js`. Toate aplicațiile stau pe același site (`talantul-in-negot.github.io`), deci nicio sursă din afară nu rulează în pagini; asta contează pentru `citim-impreuna`, care are conturi și un CSP `script-src 'self'`. Opțiunea `three: 'url'` din `Robotel.init` schimbă adresa, dacă e nevoie. Fără three.js (de ex. offline la prima vizită) apare robotul desenat.
 
