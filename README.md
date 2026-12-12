@@ -156,3 +156,32 @@ Opțiuni: `rich(text)` (cum se desenează textul, de ex. HTML sau formule), `pla
 Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod }`) și `exercitii:final` (`{ right, total, pct, nota, mod }`).
 
 Teste: `node --test tests/exercitii.test.js` (ce e corect la fiecare tip, nota). În browser: `matematica/tests/e2e.browser.js` și `romana/tests/e2e.browser.js` rezolvă prin interfață toate seturile.
+
+---
+
+## Aspectul și partea jucăușă: `stil.v1.css`, `fun.v1.css`, `fun.v1.js`
+
+Ce era dublat între `romana` și `matematica`: stilul paginilor de lecții, decorurile cu animale, mascota, confetti și sfaturile. Acum e comun; aplicația păstrează doar ce o deosebește.
+
+```html
+<link rel="stylesheet" href="https://talantul-in-negot.github.io/shared/stil.v1.css?v=1">
+<link rel="stylesheet" href="https://talantul-in-negot.github.io/shared/fun.v1.css?v=1">
+<link rel="stylesheet" href="style.css">   <!-- doar ce e al aplicației (ex. culoarea marcajelor) -->
+<link rel="stylesheet" href="fun.css">     <!-- doar norii, meniul pe telefon, robotul -->
+…
+<script src="https://talantul-in-negot.github.io/shared/fun.v1.js?v=1"></script>
+<script src="fun.js"></script>
+```
+
+```js
+// fun.js al aplicației: doar setările
+Fun.start({
+  cheie: 'rom6-scene',                 // cheia din localStorage pentru decorul ales: NU o schimba
+  sfaturi: ['Un sfat al materiei.'],   // adăugate sfaturilor comune
+  nori: (s, el, curent) => [noduri],   // norii de pe cer (stilul lor e în fun.css al aplicației)
+  robot: true,                         // mascota devine robotul asistentului (helper.js cheamă FUN.bindHelper)
+  sectiuni: ['practice'],              // pagini în plus marcate în meniu
+});
+```
+
+Ordinea contează: `stil.v1.css` și `fun.v1.css` **înaintea** fișierelor CSS ale aplicației, iar `fun.v1.js` înaintea `helper.js`. După `Fun.start`, `window.FUN` oferă `answer`, `result`, `declared`, `tip`, `helperSaid`, `bindHelper`.
