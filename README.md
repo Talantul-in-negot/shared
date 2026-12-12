@@ -185,3 +185,30 @@ Fun.start({
 ```
 
 Ordinea contează: `stil.v1.css` și `fun.v1.css` **înaintea** fișierelor CSS ale aplicației, iar `fun.v1.js` înaintea `helper.js`. După `Fun.start`, `window.FUN` oferă `answer`, `result`, `declared`, `tip`, `helperSaid`, `bindHelper`.
+
+---
+
+## Recompense: `recompense.v1.js`
+
+XP, niveluri, insigne și zile la rând, comune aplicațiilor. Modulul ascultă evenimentele playerului de exerciții (`exercitii:raspuns`, `exercitii:final`), deci exercițiile nu se schimbă. Acum îl folosesc `romana`, `matematica` și `ro`.
+
+```html
+<script src="https://talantul-in-negot.github.io/shared/recompense.v1.js?v=1"></script>
+```
+
+```js
+Recompense.start({
+  cheie: 'rom6-xp',                          // cheie proprie în localStorage: NU o schimba (rom6-xp, mat6-xp, verbul-xp)
+  loc: p => document.getElementById('theme').before(p),   // unde stă plăcuța (nivel, XP, zile la rând)
+  josPeTelefon: true,                        // pe ecran îngust plăcuța plutește în stânga-jos
+  insigne: [{ id: 'antrenat', ic: '🧮', nume: 'Antrenat', desc: '…', numara: ev => ev.tip === 'raspuns' && ev.ok && ev.q.gen, prag: 25 }],
+});
+```
+
+**Reguli:** 10 XP pe răspuns corect (15 la test), plus 2 XP pentru fiecare răspuns corect la rând (cel mult +10). +20 XP pentru un set de cel puțin 5 exerciții fără greșeală, +30 XP pentru nota 10 la test. Zece niveluri, de la Începător (0) la Legendă (9.000); un parcurs perfect prin toate lecțiile unei materii dă cam 10.000 XP.
+
+**Insigne comune:** Primul pas, Serie de 5, Serie de 10, Fără greșeală, Test de 10, 3 zile la rând, O săptămână, 100 corecte. Fiecare aplicație poate adăuga insignele ei: `cand(stare, ev)` sau `numara(ev)` cu `prag`.
+
+La apăsarea plăcuței se deschide panoul cu nivelul, zilele la rând, recordurile și raftul de insigne. Ce se câștigă deodată (la finalul unui test) se anunță într-o singură notificare grupată.
+
+Teste: `node --test tests/recompense.test.js`.

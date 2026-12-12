@@ -1,0 +1,73 @@
+// Rulare: node --test tests/recompense.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const R = require('../recompense.v1.js');
+
+const raspuns = (ok, mod = 'exersare') => ({ tip: 'raspuns', ok, mod });
+const ZI = '2026-12-12';
+
+test('XP: 10 pe răspuns corect, bonus pentru corecte la rând (cel mult +10), 15 la test', () => {
+  const st = R.nou();
+  const x = [true, true, true, true, true, true, true].map(ok => R.aplica(st, raspuns(ok), { azi: ZI }).xp);
+  assert.deepStrictEqual(x, [10, 12, 14, 16, 18, 20, 20]);
+  assert.equal(R.aplica(st, raspuns(false), { azi: ZI }).xp, 0);
+  assert.equal(st.run, 0);
+  assert.equal(R.aplica(st, raspuns(true, 'test'), { azi: ZI }).xp, 15);
+  assert.equal(st.maxRun, 7);
+});
+
+test('bonus la final: set fără greșeală (+20) și nota 10 (+30)', () => {
+  const st = R.nou();
+  assert.equal(R.aplica(st, { tip: 'final', mod: 'exersare', pct: 100, total: 8 }, { azi: ZI }).xp, 20);
+  assert.equal(R.aplica(st, { tip: 'final', mod: 'exersare', pct: 100, total: 3 }, { azi: ZI }).xp, 0, 'prea puține exerciții');
+  assert.equal(R.aplica(st, { tip: 'final', mod: 'test', nota: 9.7, pct: 97, total: 20 }, { azi: ZI }).xp, 30);
+  assert.equal(R.aplica(st, { tip: 'final', mod: 'test', nota: 8, pct: 78, total: 20 }, { azi: ZI }).xp, 0);
+});
+
+test('niveluri: praguri și procentul până la următorul', () => {
+  assert.deepStrictEqual(R.nivel(0), { i: 0, nume: 'Începător', de: 0, pana: 100, pct: 0 });
+  assert.equal(R.nivel(150).i, 1);
+  assert.equal(R.nivel(150).pct, 25);
+  const ultim = R.nivel(99999);
+  assert.equal(ultim.nume, 'Legendă'); assert.equal(ultim.pana, null); assert.equal(ultim.pct, 100);
+});
+
+test('nivel nou anunțat o singură dată, când e depășit pragul', () => {
+  const st = R.nou(); st.xp = 95;
+  assert.equal(R.aplica(st, raspuns(true), { azi: ZI }).nivelNou, 1);
+  assert.equal(R.aplica(st, raspuns(true), { azi: ZI }).nivelNou, null);
+});
+
+test('zile la rând: ieri continuă seria, o pauză o reia de la 1, aceeași zi nu o schimbă', () => {
+  const st = R.nou();
+  R.aplica(st, raspuns(true), { azi: '2026-12-30' });
+  R.aplica(st, raspuns(true), { azi: '2026-12-30' });
+  R.aplica(st, raspuns(true), { azi: '2026-12-31' });
+  R.aplica(st, raspuns(true), { azi: '2027-01-01' }); // peste an nou
+  assert.equal(st.zile.serie, 3);
+  R.aplica(st, raspuns(false), { azi: '2027-01-05' });
+  assert.equal(st.zile.serie, 1);
+  assert.equal(st.zile.max, 3);
+  assert.equal(R.ieri('2027-03-01'), '2027-02-28');
+});
+
+test('insigne comune: câștigate o singură dată', () => {
+  const st = R.nou();
+  assert.deepStrictEqual(R.aplica(st, raspuns(true), { azi: ZI }).insigne, ['primul']);
+  for (let i = 0; i < 3; i++) R.aplica(st, raspuns(true), { azi: ZI });
+  assert.deepStrictEqual(R.aplica(st, raspuns(true), { azi: ZI }).insigne, ['serie5']);
+  assert.deepStrictEqual(R.aplica(st, raspuns(true), { azi: ZI }).insigne, []);
+  assert.deepStrictEqual(R.aplica(st, { tip: 'final', mod: 'test', nota: 10, pct: 100, total: 20 }, { azi: ZI }).insigne, ['nota10']);
+  assert.equal(st.insigne.primul, ZI);
+});
+
+test('insignele materiei: numărate până la prag', () => {
+  const st = R.nou();
+  const insigne = [{ id: 'antrenat', ic: '🧮', nume: 'Antrenat', desc: '3 exerciții generate corecte', numara: ev => ev.tip === 'raspuns' && ev.ok && ev.q && ev.q.gen, prag: 3 }];
+  const gen = { tip: 'raspuns', ok: true, mod: 'exersare', q: { gen: true } };
+  R.aplica(st, gen, { azi: ZI, insigne });
+  R.aplica(st, raspuns(true), { azi: ZI, insigne });
+  assert.equal(st.c.antrenat, 1);
+  R.aplica(st, gen, { azi: ZI, insigne });
+  assert.ok(R.aplica(st, gen, { azi: ZI, insigne }).insigne.includes('antrenat'));
+});
