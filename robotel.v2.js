@@ -30,6 +30,8 @@
         Robotel.h, norm, stem, cut (unelte), Robotel.svg. Alias vechi: window.HELPER, window.ROBOTEL. */
 (function () {
   'use strict';
+  // three.js stă lângă motor (shared/vendor), pe același site cu aplicațiile: nicio sursă din afară nu rulează în pagini.
+  const THREE_URL = ((document.currentScript && document.currentScript.src) || 'https://talantul-in-negot.github.io/shared/robotel.v2.js').replace(/[^/]*$/, '') + 'vendor/three.r128.min.js';
   if (window.Robotel && window.Robotel.v === 2) return;
 
   const CSS = `
@@ -512,7 +514,7 @@
     }
     if (cfg.treiD) {
       if (window.THREE) init3D();
-      else { const s = document.createElement('script'); s.async = true; s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.onload = () => window.THREE && init3D(); s.onerror = () => {}; document.head.append(s); }
+      else { const s = document.createElement('script'); s.async = true; s.src = cfg.three || THREE_URL; s.onload = () => window.THREE && init3D(); s.onerror = () => {}; document.head.append(s); }
     }
 
     // ---------- reacții: happy / worry (sad = worry) / ok ----------

@@ -4,7 +4,9 @@ Cod comun pentru aplicațiile Talantul în negot, publicat la `https://talantul-
 
 ## robotel.v2.js — asistentul (robotelul)
 
-Folosit de `ro`, `romana`, `matematica` și `engleza`.
+Folosit de `ro`, `romana`, `matematica`, `engleza` și `citim-impreuna`.
+
+**Robotul 3D** folosește three.js r128 din `shared/vendor/three.r128.min.js` (aceeași amprentă sha512 ca pe cdnjs și npm), încărcat de lângă `robotel.v2.js`. Toate aplicațiile stau pe același site (`talantul-in-negot.github.io`), deci nicio sursă din afară nu rulează în pagini; asta contează pentru `citim-impreuna`, care are conturi și un CSP `script-src 'self'`. Opțiunea `three: 'url'` din `Robotel.init` schimbă adresa, dacă e nevoie. Fără three.js (de ex. offline la prima vizită) apare robotul desenat.
 
 **Motorul comun face:** mascota (butonul cu robotul), fereastra de întrebări, sugestiile, deschiderea și închiderea (inclusiv cu Escape), robotul 3D (three.js) cu reacții, salut și privire spre întrebarea nouă.
 
