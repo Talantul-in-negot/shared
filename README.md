@@ -122,3 +122,37 @@ Lectii.start({
 Câmpurile din date care se termină în `M` (`textM`, `qM`, `optionsM`, `frontM` …) sunt versiunea marcată a textului și au prioritate când există.
 
 Testare după o modificare: comparația paginilor versiune veche / nouă (aceeași sămânță pentru `Math.random`) și testul `matematica/tests/e2e.browser.js`, care rezolvă prin interfață toate seturile.
+
+---
+
+## Exercițiile: `exercitii.v1.js`
+
+Playerul comun de exerciții, folosit de `lectii.v1.js` (`romana`, `matematica`) și de `ro`. Se încarcă înaintea nucleului de lecții sau a scriptului paginii:
+
+```html
+<script src="https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=1"></script>
+```
+
+**Formatul întrebării**, același peste tot:
+
+| type | câmpuri |
+|---|---|
+| `mcq` | `q`, `options`, `answer` (indexul variantei corecte) |
+| `tf` | `q`, `answer` (true / false) |
+| `fill` | `q`, `answers` (toate răspunsurile acceptate), `show`, `hint` opționale |
+| `match` | `q`, `pairs`: `[[stânga, dreapta], …]` |
+| `classify` | `q`, `categories`, `items`: `[{ t, c }]` (c = indexul categoriei) |
+
+Opțional pe orice întrebare: `why` (explicația), versiunile marcate `qM`, `optionsM`, `whyM`, `leftM`, `itemsM`. Câmpurile proprii ale aplicației (`key`, `gen`, `figure` …) trec neatinse.
+
+```js
+Exercitii.ruleaza(container, intrebari, { mod: 'exersare' });   // verificare după fiecare răspuns, scor la final
+Exercitii.ruleaza(container, intrebari, { mod: 'test', dinNou }); // Înapoi/Înainte, notă 1–10 și corectare la final
+Exercitii.intrebare(q, optiuni, (ok, valoare) => { … });        // o singură întrebare (exersare fără sfârșit); întoarce nodurile
+```
+
+Opțiuni: `rich(text)` (cum se desenează textul, de ex. HTML sau formule), `plain`, `acelasiRaspuns(scris, corect, q)` (regula proprie de comparare la completare), `indiciu`, `figura(q)`, `laRaspuns(q, ok, mod)`, `laFinal(rezultat, cutie)`, `texte` (vezi `TEXTE`).
+
+Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod }`) și `exercitii:final` (`{ right, total, pct, nota, mod }`).
+
+Teste: `node --test tests/exercitii.test.js` (ce e corect la fiecare tip, nota). În browser: `matematica/tests/e2e.browser.js` și `romana/tests/e2e.browser.js` rezolvă prin interfață toate seturile.

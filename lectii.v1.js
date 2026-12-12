@@ -337,106 +337,40 @@
     return out;
   }
 
+  // playerul comun (shared/exercitii.v1.js); dacă pagina nu l-a încărcat încă, îl aduce acum
+  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=1';
+  function cuExercitii(fn) {
+    if (window.Exercitii) return fn();
+    const s = document.createElement('script'); s.src = EX_URL; s.onload = fn; document.head.append(s);
+  }
+  const optEx = extra => Object.assign({ h, rich, plain, shuffle, figura: figure, acelasiRaspuns: cfg.acelasiRaspuns, indiciu: T.indiciu,
+    laRaspuns(q, ok, mod) {
+      // exercițiile generate nu intră în greșelile reținute
+      if (!q.gen && q.key) { if (ok) { delete S.wrong[q.key]; S.ok[q.key] = true; } else { delete S.ok[q.key]; S.wrong[q.key] = (S.wrong[q.key] || 0) + 1; } }
+      save();
+      if (mod !== 'test') window.FUN && FUN.answer(ok);
+    } }, extra);
+
   function runQuiz(body, items, onDone) {
-    let i = 0, right = 0; const missed = [];
-    const box = h('div', { class: 'card' });
-    body.append(box);
-    const next = () => { i++; step(); };
-    function step() {
-      if (i >= items.length) {
-        const pct = Math.round(100 * right / items.length);
-        onDone && onDone({ pct, right, total: items.length });
+    cuExercitii(() => Exercitii.ruleaza(body, items, optEx({
+      laFinal({ pct, right, total, missed }, box) {
+        onDone && onDone({ pct, right, total });
         window.FUN && FUN.result(pct);
         const weak = weakNotions(items);
-        box.replaceChildren(h('div', { class: 'big' }, pct + '%'), h('p', {}, `${right} din ${items.length} corecte.`),
+        box.replaceChildren(h('div', { class: 'big' }, pct + '%'), h('p', {}, `${right} din ${total} corecte.`),
           weak.length > 0 && h('div', { class: 'fb bad' }, h('b', {}, 'Noțiuni de repetat: '), weak.map(w => h('a', { href: `#/l/${w.l.id}/theory`, style: 'margin-right:10px' }, plain(w.term)))),
           weak.length === 0 && missed.length === 0 && !items.some(q => q.gen) && h('div', { class: 'fb ok' }, '✓ Teste trecute. Intră în „Teorie" și apasă „Declar că am înțeles" la noțiunile pe care le-ai înțeles cu adevărat.'),
           h('div', { class: 'row' },
             missed.length > 0 && h('button', { class: 'btn', onclick: () => { box.remove(); runQuiz(body, shuffle(missed), null); } }, `Reia greșelile (${missed.length})`),
             h('button', { class: 'btn ghost', onclick: () => { box.remove(); runQuiz(body, shuffle(items), onDone); } }, 'Reia tot')));
-        return;
-      }
-      const q = items[i];
-      const fb = h('div'); const holder = h('div');
-      const nextBtn = h('button', { class: 'btn', style: 'display:none', onclick: next }, i === items.length - 1 ? 'Vezi rezultatul' : 'Următoarea →');
-      let answered = false;
-      const finish = (ok, correctText) => {
-        if (answered) return; answered = true;
-        if (ok) right++; else missed.push(q);
-        // exercițiile generate nu intră în greșelile reținute
-        if (!q.gen) { if (ok) { delete S.wrong[q.key]; S.ok[q.key] = true; } else { delete S.ok[q.key]; S.wrong[q.key] = (S.wrong[q.key] || 0) + 1; } }
-        save();
-        window.FUN && FUN.answer(ok);
-        fb.className = 'fb ' + (ok ? 'ok' : 'bad');
-        fb.replaceChildren(...[ok ? '✓ Corect!' : '✗ Nu chiar.' + (correctText ? ' Răspuns: ' : ''), !ok && correctText ? rich(correctText) : null, q.why ? h('small', {}, rich(q.whyM || q.why)) : null].filter(Boolean));
-        nextBtn.style.display = '';
-      };
-      ({ mcq, tf, fill, match, classify }[q.type] || mcq)(q, holder, finish);
-      box.replaceChildren(
-        h('div', { class: 'prog' }, h('i', { style: `width:${100 * i / items.length}%` })),
-        h('div', { class: 'muted' }, `Întrebarea ${i + 1} din ${items.length}`),
-        h('div', { class: 'q' }, rich(q.qM || q.q)), ...[figure(q)].filter(Boolean), holder, fb, h('div', { class: 'row' }, nextBtn));
-    }
-    step();
+      },
+    })));
   }
 
-  function mcq(q, holder, finish) {
-    const order = shuffle(q.options.map((o, k) => k));
-    const btns = order.map(k => h('button', { class: 'opt', onclick: () => {
-      btns.forEach((b, n) => { b.disabled = true; if (order[n] === q.answer) b.classList.add('ok'); });
-      if (k !== q.answer) btns[order.indexOf(k)].classList.add('bad');
-      finish(k === q.answer, q.options[q.answer]);
-    } }, rich((q.optionsM || q.options)[k])));
-    holder.append(...btns);
-  }
-  function tf(q, holder, finish) {
-    const mk = (val, txt) => h('button', { class: 'opt', onclick: () => {
-      bs.forEach(b => b.disabled = true);
-      const ok = val === q.answer; b0(val).classList.add(ok ? 'ok' : 'bad');
-      if (!ok) b0(q.answer).classList.add('ok');
-      finish(ok, q.answer ? 'Adevărat' : 'Fals');
-    } }, txt);
-    const bs = [mk(true, 'Adevărat'), mk(false, 'Fals')];
-    const b0 = v => bs[v ? 0 : 1];
-    holder.append(...bs);
-  }
-  function fill(q, holder, finish) {
-    const inp = h('input', { class: 'txt', placeholder: 'Scrie răspunsul…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
-    const go = () => {
-      if (!inp.value.trim()) return;
-      const ok = q.answers.some(a => (cfg.acelasiRaspuns ? cfg.acelasiRaspuns(inp.value, a, q) : norm(a) === norm(inp.value)));
-      inp.disabled = true; btn.disabled = true;
-      finish(ok, q.show || q.answers[0]);
-    };
-    const btn = h('button', { class: 'btn', onclick: go }, 'Verifică');
-    inp.onkeydown = e => { if (e.key === 'Enter') go(); };
-    holder.append(h('div', { class: 'row' }, inp, btn), (q.hint || T.indiciu) && h('div', { class: 'muted' }, q.hint || T.indiciu));
-    setTimeout(() => inp.focus(), 50);
-  }
-  function match(q, holder, finish) {
-    const rights = shuffle(q.pairs.map(p => p[1]));
-    const sels = q.pairs.map(p => h('select', {}, h('option', { value: '' }, '— alege —'), rights.map(r => h('option', { value: r }, plain(r)))));
-    q.pairs.forEach((p, k) => holder.append(h('div', { class: 'pairrow' }, h('b', {}, rich(q.leftM ? q.leftM[k] : p[0])), sels[k])));
-    const btn = h('button', { class: 'btn', onclick: () => {
-      if (sels.some(s => !s.value)) return;
-      let ok = true;
-      sels.forEach((s, k) => { const good = s.value === q.pairs[k][1]; if (!good) ok = false; s.disabled = true; s.style.borderColor = good ? 'var(--ok)' : 'var(--bad)'; });
-      btn.disabled = true;
-      finish(ok, ok ? '' : q.pairs.map(p => p[0] + ' → ' + p[1]).join('; '));
-    } }, 'Verifică');
-    holder.append(btn);
-  }
-  function classify(q, holder, finish) {
-    const sels = q.items.map(it => h('select', {}, h('option', { value: '' }, '— alege —'), q.categories.map((c, k) => h('option', { value: k }, plain(c)))));
-    q.items.forEach((it, k) => holder.append(h('div', { class: 'pairrow' }, h('b', {}, rich(q.itemsM ? q.itemsM[k] : it.t)), sels[k])));
-    const btn = h('button', { class: 'btn', onclick: () => {
-      if (sels.some(s => s.value === '')) return;
-      let ok = true;
-      sels.forEach((s, k) => { const good = +s.value === q.items[k].c; if (!good) ok = false; s.disabled = true; s.style.borderColor = good ? 'var(--ok)' : 'var(--bad)'; });
-      btn.disabled = true;
-      finish(ok, ok ? '' : q.items.map(it => it.t + ' → ' + q.categories[it.c]).join('; '));
-    } }, 'Verifică');
-    holder.append(btn);
+  // test cu notă: fără verificare pe parcurs, notă de la 1 la 10 și corectare la final
+  function runTest(body, items, dinNou) {
+    cuExercitii(() => Exercitii.ruleaza(body, items, optEx({ mod: 'test', dinNou,
+      laFinal({ pct }) { window.FUN && FUN.result(pct); } })));
   }
 
   // ---------- recapitulare pe teme ----------
@@ -574,12 +508,14 @@
     const wrong = pool.filter(q => S.wrong[q.key]);
     const body = h('div');
     const start = items => { body.replaceChildren(); runQuiz(body, shuffle(items).slice(0, 15), null); };
+    const test = () => { body.replaceChildren(); runTest(body, shuffle(pool).slice(0, 20), test); };
     render(h('h1', {}, 'Recapitulare mixtă'),
       h('p', { class: 'muted' }, `Întrebări din toate lecțiile (${pool.length} disponibile). Greșelile tale sunt reținute.`), body);
     body.append(h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: () => start(pool) }, '🎲 15 întrebări aleatorii'),
       h('button', { class: 'btn ghost', disabled: !wrong.length, onclick: () => start(wrong) }, `🔁 Doar greșelile mele (${wrong.length})`),
-      h('button', { class: 'btn ghost', disabled: !Object.keys(S.studied).length, onclick: () => start(pool.filter(q => S.studied[q.lessonId])) }, '✓ Din lecțiile învățate')));
+      h('button', { class: 'btn ghost', disabled: !Object.keys(S.studied).length, onclick: () => start(pool.filter(q => S.studied[q.lessonId])) }, '✓ Din lecțiile învățate'),
+      h('button', { class: 'btn ghost', disabled: pool.length < 5, onclick: test }, '📝 Test cu notă (20 de întrebări)')));
   }
 
   // ---------- progres ----------
