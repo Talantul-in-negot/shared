@@ -57,6 +57,8 @@
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   const allLessons = () => D.units.flatMap(u => u.lessons.map(l => Object.assign(l, { unitId: u.unit.id })));
   const findLesson = id => allLessons().find(l => l.id === id);
+  const sectiune = l => 'L' + l.number + '. ' + l.title; // secțiunea din statistici
+  if (window.Statistici && cfg.statistici) window.Statistici.start(Object.assign({ sectiune: q => q.sec }, cfg.statistici));
   const unitOf = id => D.units.find(u => u.unit.id === id);
   const render = (...nodes) => { app.replaceChildren(...nodes.flat().filter(n => n != null && n !== false)); window.scrollTo(0, 0); };
   // noțiuni înțelese (bifate de elev), cheie = id lecție # poziția în teorie
@@ -318,7 +320,7 @@
 
   // ---------- motor de exerciții ----------
   function quizTab(l, body) {
-    const items = (l.quiz || []).map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id }, q));
+    const items = (l.quiz || []).map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id, sec: sectiune(l) }, q));
     if (!items.length) { body.append(h('p', { class: 'muted' }, 'Nu există exerciții pentru această lecție.')); return; }
     runQuiz(body, shuffle(items), r => { if (S.best[l.id] == null || r.pct > S.best[l.id]) S.best[l.id] = r.pct; if (r.pct >= 70) S.studied[l.id] = true; save(); });
   }
@@ -338,7 +340,7 @@
   }
 
   // playerul comun (shared/exercitii.v1.js); dacă pagina nu l-a încărcat încă, îl aduce acum
-  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=1';
+  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=2';
   function cuExercitii(fn) {
     if (window.Exercitii) return fn();
     const s = document.createElement('script'); s.src = EX_URL; s.onload = fn; document.head.append(s);
@@ -391,7 +393,7 @@
     const out = [];
     t.ls.forEach(l => (l.quiz || []).forEach((q, qi) => {
       if (onlyUnproven && !(q.n || []).some(i => !isDone(notionState(l, i)))) return;
-      out.push(Object.assign({ key: l.id + '#' + qi, lessonId: l.id }, q));
+      out.push(Object.assign({ key: l.id + '#' + qi, lessonId: l.id, sec: sectiune(l) }, q));
     }));
     return out;
   }
@@ -504,7 +506,7 @@
 
   // ---------- recapitulare mixtă ----------
   function review() {
-    const pool = allLessons().flatMap(l => (l.quiz || []).map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id }, q)));
+    const pool = allLessons().flatMap(l => (l.quiz || []).map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id, sec: sectiune(l) }, q)));
     const wrong = pool.filter(q => S.wrong[q.key]);
     const body = h('div');
     const start = items => { body.replaceChildren(); runQuiz(body, shuffle(items).slice(0, 15), null); };

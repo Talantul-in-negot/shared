@@ -1,0 +1,147 @@
+// Statistici: jurnalul de răspunsuri, rezumatul pe secțiuni, greșelile de reluat, robotul și ecranul.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { JSDOM } from 'jsdom';
+
+const cale = n => fileURLToPath(new URL('../' + n, import.meta.url));
+const sursaStat = readFileSync(cale('statistici.v1.js'), 'utf8');
+const sursaRobot = readFileSync(cale('robotel.v2.js'), 'utf8');
+
+// ---------- logica pură, în node, cu un localStorage de test ----------
+const mem = {};
+globalThis.localStorage = {
+  getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; },
+  get length() { return Object.keys(mem).length; }, key: i => Object.keys(mem)[i] ?? null,
+};
+const S = createRequire(import.meta.url)(cale('statistici.v1.js'));
+const ziua = (d) => new Date(2026, 11, d, 10, 0, 0);
+const curat = () => { for (const k of Object.keys(mem)) delete mem[k]; };
+
+test('numără răspunsurile, corecte și greșite, pe secțiuni', () => {
+  curat();
+  S.log('ro', { e: 'Română', s: 'Substantiv', ok: true, q: 'Q1' }, ziua(10));
+  S.log('ro', { s: 'Substantiv', ok: false, q: 'Q2', c: 'masă', a: 'mase' }, ziua(10));
+  S.log('ro', { s: 'Verb', ok: true, q: 'Q3' }, ziua(10));
+  const r = S.rezumat('ro', ziua(10));
+  assert.equal(r.n, 3); assert.equal(r.ok, 2); assert.equal(r.gresite, 1); assert.equal(r.pct, 67);
+  assert.deepEqual(r.sectiuni.map(s => [s.s, s.n, s.ok, s.pct]), [['Substantiv', 2, 1, 50], ['Verb', 1, 1, 100]]);
+  assert.equal(r.e, 'Română');
+});
+
+test('greșeala păstrează răspunsul corect și cel dat; se repetă → contor, nu dublură', () => {
+  curat();
+  for (let i = 0; i < 3; i++) S.log('ro', { s: 'Verb', ok: false, q: 'Care e infinitivul?', c: 'a merge', a: 'a mere' }, ziua(10));
+  const r = S.rezumat('ro', ziua(10));
+  assert.equal(r.deReluat.length, 1);
+  assert.deepEqual([r.deReluat[0].n, r.deReluat[0].c, r.deReluat[0].a], [3, 'a merge', 'a mere']);
+});
+
+test('o întrebare greșită apoi răspunsă corect nu mai e „de reluat”', () => {
+  curat();
+  S.log('ro', { s: 'Verb', ok: false, q: 'Infinitivul', c: 'a merge', a: 'x' }, ziua(10));
+  S.log('ro', { s: 'Verb', ok: true, q: 'Infinitivul' }, ziua(11));
+  const r = S.rezumat('ro', ziua(11));
+  assert.equal(r.gresite, 1); assert.equal(r.deReluat.length, 0);
+  S.log('ro', { s: 'Verb', ok: false, q: 'Infinitivul', c: 'a merge', a: 'y' }, ziua(12)); // greșită din nou
+  assert.equal(S.rezumat('ro', ziua(12)).deReluat.length, 1);
+});
+
+test('azi și ultimele 7 zile', () => {
+  curat();
+  S.log('ro', { s: 'A', ok: true, q: 'a' }, ziua(3)); // în afara ferestrei de 7 zile
+  S.log('ro', { s: 'A', ok: true, q: 'b' }, ziua(9));
+  S.log('ro', { s: 'A', ok: false, q: 'c' }, ziua(10));
+  S.log('ro', { s: 'A', ok: true, q: 'd' }, ziua(10));
+  const r = S.rezumat('ro', ziua(10));
+  assert.deepEqual(r.azi, { n: 2, ok: 1 }); assert.deepEqual(r.sapt, { n: 3, ok: 2 });
+});
+
+test('lista de greșeli e limitată, iar datele stricate nu strică aplicația', () => {
+  curat();
+  for (let i = 0; i < 150; i++) S.log('ro', { s: 'A', ok: false, q: 'întrebarea numărul ' + i }, ziua(10));
+  assert.equal(S.rezumat('ro', ziua(10)).deReluat.length, 120);
+  mem['stat:rupt'] = '{nu e json'; assert.equal(S.rezumat('rupt').n, 0);
+  mem['stat:rau'] = JSON.stringify({ n: 'abc', s: [1], g: 'x', z: 5 }); assert.equal(S.rezumat('rau').n, 0);
+});
+
+test('aplicațiile cu răspunsuri sunt listate, cele goale nu', () => {
+  curat();
+  S.log('ro', { e: 'Română', s: 'A', ok: true, q: 'x' }, ziua(10));
+  S.log('mate', { e: 'Matematică', s: 'B', ok: true, q: 'y' }, ziua(10));
+  S.log('mate', { s: 'B', ok: true, q: 'z' }, ziua(10));
+  mem['stat:gol'] = JSON.stringify({ e: 'Gol', n: 0 });
+  mem['alt:cheie'] = '1';
+  assert.deepEqual(S.aplicatii().map(a => [a.app, a.n]), [['mate', 2], ['ro', 1]]);
+});
+
+test('pluralul românesc', () => {
+  assert.equal(S.plural(1, 'întrebare', 'întrebări'), '1 întrebare');
+  assert.equal(S.plural(5, 'întrebare', 'întrebări'), '5 întrebări');
+  assert.equal(S.plural(19, 'întrebare', 'întrebări'), '19 întrebări');
+  assert.equal(S.plural(21, 'întrebare', 'întrebări'), '21 de întrebări');
+  assert.equal(S.plural(0, 'întrebare', 'întrebări'), '0 întrebări');
+});
+
+// ---------- în pagină: jurnal din evenimentul playerului, robot, ecran ----------
+const ferestre = [];
+function pagina() {
+  const dom = new JSDOM('<!doctype html><body><main><p>x</p></main></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://exemplu.test/' });
+  const w = dom.window; ferestre.push(w);
+  w.eval(sursaStat); w.eval(sursaRobot);
+  return w;
+}
+const raspuns = (w, q, ok, sol, dat) => w.document.dispatchEvent(new w.CustomEvent('exercitii:raspuns', { detail: { q, ok, mod: 'exersare', sol, dat } }));
+after(() => ferestre.forEach(w => w.close()));
+
+test('jurnalizează singur răspunsurile playerului, cu secțiunea dată de aplicație', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română', sectiune: q => q.key });
+  raspuns(w, { q: 'Alege substantivul', key: 'Substantiv' }, true, 'masă', 'masă');
+  raspuns(w, { q: 'Alege verbul', key: 'Verb' }, false, 'a merge', 'a mere');
+  const r = w.Statistici.rezumat('ro');
+  assert.equal(r.n, 2); assert.equal(r.gresite, 1);
+  assert.deepEqual(Array.from(r.sectiuni, s => s.s).sort(), ['Substantiv', 'Verb']); // Array.from: tablou din realmul node, nu jsdom
+  assert.equal(r.deReluat[0].c, 'a merge'); assert.equal(r.deReluat[0].a, 'a mere');
+});
+
+test('robotul răspunde la „Cum mă descurc?” și „Ce greșeli am făcut?”, cu butonul spre ecran', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română', sectiune: q => q.key });
+  raspuns(w, { q: 'Alege substantivul', key: 'Substantiv' }, true, 'masă', 'masă');
+  raspuns(w, { q: 'Alege verbul', key: 'Verb' }, false, 'a merge', 'a mere');
+  w.Robotel.init({ treiD: false });
+  w.Robotel.open(); w.Robotel.ask('Cum mă descurc?');
+  let text = w.document.querySelector('.helper-pop').textContent;
+  assert.match(text, /Ai răspuns la 2 întrebări: 1 corecte, 1 greșite \(50%\)/);
+  assert.match(text, /Verb: 0 din 1/); assert.match(text, /Substantiv: 1 din 1/);
+  w.Robotel.ask('Ce greșeli am făcut?');
+  text = w.document.querySelector('.helper-pop').textContent;
+  assert.match(text, /Greșelile de reluat \(1\)/); assert.match(text, /Alege verbul → a merge/);
+  assert.ok([...w.document.querySelectorAll('.helper-pop button')].some(b => /Deschide statisticile/.test(b.textContent)));
+});
+
+test('fără răspunsuri robotul o spune; alte întrebări rămân la robot', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română' });
+  w.Robotel.init({ treiD: false, faq: [{ q: 'Ce e un substantiv?', a: 'Numește ființe.' }] });
+  w.Robotel.open(); w.Robotel.ask('câte întrebări am răspuns?');
+  assert.match(w.document.querySelector('.helper-pop').textContent, /Încă nu ai răspuns la nimic/);
+  assert.equal(w.Statistici.raspunde('Ce e un substantiv?', w.Robotel), null);
+});
+
+test('ecranul arată cifrele, secțiunile și greșelile, apoi se închide', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română', sectiune: q => q.key });
+  raspuns(w, { q: 'Alege verbul', key: 'Verb' }, false, 'a merge', 'a mere');
+  raspuns(w, { q: 'Alege substantivul', key: 'Substantiv' }, true, 'masă', 'masă');
+  w.Statistici.deschide();
+  const f = w.document.querySelector('.st-fond');
+  assert.ok(f);
+  assert.match(f.textContent, /2\s*răspunsuri/); assert.match(f.textContent, /Pe secțiuni/);
+  assert.match(f.textContent, /Ai răspuns: a mere/); assert.match(f.textContent, /Corect: a merge/);
+  f.querySelector('.st-x').click();
+  assert.equal(w.document.querySelector('.st-fond'), null);
+});

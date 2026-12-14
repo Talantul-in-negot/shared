@@ -396,7 +396,9 @@
     }
     function ask(q) {
       q = String(q).trim(); if (!q) return;
-      const r = (cfg.raspunde || raspunsImplicit)(q, R);
+      // statisticile (shared/statistici.v1.js), dacă aplicația le încarcă: „Cum mă descurc?”, „Ce greșeli am făcut?”
+      const st = typeof window !== 'undefined' && window.Statistici && window.Statistici.raspunde ? window.Statistici.raspunde(q, R) : null;
+      const r = st || (cfg.raspunde || raspunsImplicit)(q, R);
       if (!r) return; // tratat de aplicație (de ex. un sfat), nu afișăm nimic
       if (input) input.value = q;
       say(q, r.noduri || []);

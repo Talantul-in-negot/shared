@@ -17,7 +17,7 @@
  * Opțiuni (toate opționale): h, rich(text), plain(text), shuffle(lista), acelasiRaspuns(scris, corect, q),
  *   indiciu (textul de sub câmpul de completare), figura(q), laRaspuns(q, ok, mod), laFinal(rezultat, cutie),
  *   dinNou() (butonul „Test nou”), texte: { … } (vezi TEXTE).
- * Evenimente pe document (pentru recompense, statistici): 'exercitii:raspuns' { q, ok, mod } și
+ * Evenimente pe document (pentru recompense, statistici): 'exercitii:raspuns' { q, ok, mod, sol (răspunsul corect, text), dat (răspunsul dat, text) } și
  *   'exercitii:final' { right, total, pct, nota, mod }. */
 (function () {
   const TEXTE = {
@@ -149,7 +149,7 @@
       arata(v);
       dupa && dupa(ok, v);
       c.laRaspuns && c.laRaspuns(q, ok, 'exersare');
-      anunta('raspuns', { q, ok, mod: 'exersare' });
+      anunta('raspuns', { q, ok, mod: 'exersare', sol: solutie(q, c.T), dat: textRaspuns(q, v, c.T) });
       const sol = solutie(q, c.T);
       fb.className = 'fb ' + (ok ? 'ok' : 'bad');
       fb.replaceChildren(...[ok ? c.T.corect : c.T.gresit + (sol ? c.T.raspuns : ''), !ok && sol ? c.rich(sol) : null, q.why ? c.h('small', {}, c.rich(q.whyM || q.why)) : null].filter(Boolean));
@@ -207,7 +207,7 @@
       const goale = ans.filter(gol).length;
       if (goale && !confirm(c.T.goale(goale))) return;
       const oks = items.map((q, k) => corect(q, ans[k], c.acelasiRaspuns));
-      items.forEach((q, k) => { c.laRaspuns && c.laRaspuns(q, oks[k], 'test'); anunta('raspuns', { q, ok: oks[k], mod: 'test' }); });
+      items.forEach((q, k) => { c.laRaspuns && c.laRaspuns(q, oks[k], 'test'); anunta('raspuns', { q, ok: oks[k], mod: 'test', sol: solutie(q, c.T), dat: textRaspuns(q, ans[k], c.T) }); });
       const right = oks.filter(Boolean).length, n = nota(right, items.length);
       const r = { pct: Math.round(100 * right / items.length), right, total: items.length, nota: n, items, mod: 'test', missed: items.filter((q, k) => !oks[k]) };
       anunta('final', { right, total: r.total, pct: r.pct, nota: n, mod: 'test' });
