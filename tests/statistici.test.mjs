@@ -145,3 +145,12 @@ test('ecranul arată cifrele, secțiunile și greșelile, apoi se închide', () 
   f.querySelector('.st-x').click();
   assert.equal(w.document.querySelector('.st-fond'), null);
 });
+
+test('„Cum mă descurc?” e o sugestie fixă în fereastra robotului', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română' });
+  w.Robotel.init({ treiD: false, sugestii: ['Ce e un verb?'] });
+  w.Robotel.open();
+  const chips = Array.from(w.document.querySelectorAll('[data-rb="sugestii"] button'), b => b.textContent);
+  assert.deepEqual(chips, ['Ce e un verb?', 'Cum mă descurc?']);
+});
