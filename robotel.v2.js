@@ -409,7 +409,7 @@
       if (!chips) return;
       const list = (typeof cfg.sugestii === 'function' ? cfg.sugestii() : cfg.sugestii).slice();
       // cu statisticile încărcate (shared/statistici.v1.js), o sugestie fixă în toate aplicațiile
-      if (typeof window !== 'undefined' && window.Statistici && window.Statistici.raspunde) list.push('Cum mă descurc?');
+      if (typeof window !== 'undefined' && window.Statistici && window.Statistici.raspunde) list.push('Cum mă descurc?', 'Deschide statisticile');
       chips.replaceChildren(...list.map(q => h('button', { type: 'button', class: cfg.clasaSugestie, onclick: () => ask(q) }, q)));
     }
     function open() {

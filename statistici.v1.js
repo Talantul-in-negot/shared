@@ -128,6 +128,12 @@
     const n = R.norm(q);
     if (!POTRIVIRE.test(n)) return null;
     const h = R.h, toate = /toate|aplicati|peste tot|total/.test(n);
+    // „Deschide statisticile”: direct ecranul, fără răspuns lung
+    if (/\b(deschide|arata|afiseaza|vreau sa vad|vezi)\b/.test(n) && /statistic/.test(n)) {
+      if (typeof innerWidth !== 'undefined' && innerWidth < 700 && R.close) R.close();
+      API.deschide({ app: curent });
+      return { gasit: true, noduri: [h('div', { class: 'helper-card' }, h('p', {}, '📊 Am deschis statisticile.'))] };
+    }
     const lista = toate ? aplicatii() : (are(curent) ? [{ app: curent, e: eticheta }] : []);
     const deschide = app => h('button', { type: 'button', class: 'btn sec', onclick: () => { if (innerWidth < 700 && R.close) R.close(); API.deschide({ app }); } }, '📊 Deschide statisticile');
     if (!lista.length) {

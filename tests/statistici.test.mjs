@@ -152,5 +152,13 @@ test('„Cum mă descurc?” e o sugestie fixă în fereastra robotului', () => 
   w.Robotel.init({ treiD: false, sugestii: ['Ce e un verb?'] });
   w.Robotel.open();
   const chips = Array.from(w.document.querySelectorAll('[data-rb="sugestii"] button'), b => b.textContent);
-  assert.deepEqual(chips, ['Ce e un verb?', 'Cum mă descurc?']);
+  assert.deepEqual(chips, ['Ce e un verb?', 'Cum mă descurc?', 'Deschide statisticile']);
+});
+
+test('„Deschide statisticile” deschide direct ecranul', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română' });
+  w.Robotel.init({ treiD: false });
+  w.Robotel.open(); w.Robotel.ask('Deschide statisticile');
+  assert.ok(w.document.querySelector('.st-fond'));
 });
