@@ -81,12 +81,14 @@
   function rezumat(app, now = new Date()) {
     const d = typeof app === 'object' && app ? app : citeste(app);
     const zile = n => { let t = 0, o = 0; for (let i = 0; i < n; i++) { const x = new Date(now); x.setDate(x.getDate() - i); const v = d.z[azi(x)]; if (v) { t += v[0]; o += v[1]; } } return { n: t, ok: o }; };
+    const incepe = n => { const x = new Date(now); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (n - 1)); return x.getTime(); };
+    const dela = n => d.g.filter(x => x.t >= incepe(n)).sort((a, b) => b.t - a.t);
     const sectiuni = Object.keys(d.s).map(s => ({ s, n: d.s[s][0], ok: d.s[s][1], gresite: d.s[s][0] - d.s[s][1], pct: proc(d.s[s][1], d.s[s][0]) }))
       .sort((a, b) => b.n - a.n || a.s.localeCompare(b.s));
     return {
       e: d.e, n: d.n, ok: d.ok, gresite: d.n - d.ok, pct: proc(d.ok, d.n), azi: zile(1), sapt: zile(7), sectiuni,
       deReluat: d.g.filter(x => !x.r).sort((a, b) => b.n - a.n || b.t - a.t),
-      toateGresite: d.g.length,
+      toateGresite: d.g.length, greseliAzi: dela(1), greseliSapt: dela(7),
     };
   }
   function aplicatii() {
@@ -151,10 +153,13 @@
         parti.push(h('p', {}, 'Azi: ' + r.azi.n + ' (' + r.azi.ok + ' corecte). Ultimele 7 zile: ' + r.sapt.n + ' (' + r.sapt.ok + ' corecte).'));
         if (r.sectiuni.length) parti.push(h('p', { class: 'helper-kind' }, 'Pe secțiuni'), h('ul', { class: 'st-lista' }, ...r.sectiuni.slice(0, 8).map(s => h('li', {}, s.s + ': ' + s.ok + ' din ' + s.n + ' (' + s.pct + '%)'))));
       }
-      if (r.deReluat.length) {
+      if (doarGreseli) {
+        const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, z.q + (z.c ? ' → ' + z.c : '') + (z.n > 1 ? ' (de ' + z.n + ' ori)' : '')))) : h('p', {}, 'Nicio greșeală. Bravo!'));
+        lista2('Greșeli azi', r.greseliAzi); lista2('Greșeli în ultimele 7 zile', r.greseliSapt);
+      } else if (r.deReluat.length) {
         parti.push(h('p', { class: 'helper-kind' }, doarGreseli ? 'Greșelile de reluat (' + r.deReluat.length + ')' : 'De reluat (' + r.deReluat.length + ')'),
           h('ul', { class: 'st-lista' }, ...r.deReluat.slice(0, doarGreseli ? 8 : 3).map(g => h('li', {}, g.q + (g.c ? ' → ' + g.c : '') + (g.n > 1 ? ' (de ' + g.n + ' ori)' : '')))));
-      } else if (doarGreseli) parti.push(h('p', {}, 'Nicio greșeală de reluat. Bravo!'));
+      }
       parti.push(deschide(x.app));
       return h('div', { class: 'helper-card' }, ...parti);
     });
@@ -187,7 +192,7 @@
 .st-gol{padding:18px 4px;text-align:center;opacity:.85}
 @media print{.st-fond{position:static;background:none}.st-x,.st-jos,.st-tab{display:none}}`;
 
-  function ecran(f, app, h, redeseneaza) {
+  function ecran(f, app, h, redeseneaza, perioada, setP) {
     const r = rezumat(app);
     const corp = [];
     if (!r.n) { corp.push(h('div', { class: 'st-gol' }, 'Încă nu ai răspuns la nimic în această aplicație. Fă un exercițiu sau un test și revino.')); return corp; }
@@ -201,11 +206,14 @@
       r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
         h('div', { class: 'st-bara', role: 'img', 'aria-label': s.s + ': ' + s.pct + '% corecte' }, h('i', { style: 'width:' + s.pct + '%' })))));
     }
-    corp.push(h('h3', {}, 'Greșeli de reluat (' + r.deReluat.length + ')'));
-    if (!r.deReluat.length) corp.push(h('div', { class: 'st-gol' }, 'Nicio greșeală de reluat. Bravo!'));
-    r.deReluat.slice(0, 30).forEach(g => corp.push(h('div', { class: 'st-gr' }, h('b', {}, g.q),
+    const P = { azi: ['Azi', r.greseliAzi, 'Nicio greșeală azi. Bravo!'], sapt: ['Ultimele 7 zile', r.greseliSapt, 'Nicio greșeală în ultimele 7 zile. Bravo!'], toate: ['De reluat', r.deReluat, 'Nicio greșeală de reluat. Bravo!'] };
+    const per = P[perioada] ? perioada : 'toate', lg = P[per][1];
+    corp.push(h('h3', {}, 'Greșeli'));
+    corp.push(h('div', { class: 'st-tab' }, ...Object.keys(P).map(k => h('button', { type: 'button', 'aria-pressed': String(k === per), onclick: () => { setP(k); redeseneaza(); } }, P[k][0] + ' (' + P[k][1].length + ')'))));
+    if (!lg.length) corp.push(h('div', { class: 'st-gol' }, P[per][2]));
+    lg.slice(0, 30).forEach(g => corp.push(h('div', { class: 'st-gr' }, h('b', {}, g.q),
       g.a ? h('small', {}, 'Ai răspuns: ' + g.a) : null, g.c ? h('small', {}, 'Corect: ' + g.c) : null,
-      h('small', {}, g.s + (g.n > 1 ? ' · greșită de ' + g.n + ' ori' : '')))));
+      h('small', {}, g.s + (g.n > 1 ? ' · greșită de ' + g.n + ' ori' : '') + (g.r ? ' · corectată între timp' : '')))));
     return corp;
   }
   function deschide(o) {
@@ -217,14 +225,14 @@
     const fond = h('div', { class: 'st-fond' }), fer = h('div', { class: 'st-fer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Statistici' });
     const inchide = () => { fond.remove(); document.removeEventListener('keydown', tasta); };
     const tasta = e => { if (e.key === 'Escape') inchide(); };
-    const corp = h('div', { class: 'st-corp' });
+    const corp = h('div', { class: 'st-corp' }); let perioada = 'azi';
     function deseneaza() {
       const lista = aplicatii();
-      const taburi = lista.length > 1 ? h('div', { class: 'st-tab' }, ...lista.map(x => h('button', { type: 'button', 'aria-pressed': String(x.app === app), onclick: () => { app = x.app; deseneaza(); } }, x.e))) : null;
+      const taburi = lista.length > 1 && !(o.app || curent) ? h('div', { class: 'st-tab' }, ...lista.map(x => h('button', { type: 'button', 'aria-pressed': String(x.app === app), onclick: () => { app = x.app; deseneaza(); } }, x.e))) : null;
       const r = rezumat(app);
-      corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza),
+      corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza, perioada, k => { perioada = k; }),
         r.n ? h('div', { class: 'st-jos' }, h('button', { type: 'button', onclick: () => window.print() }, '🖨️ Tipărește'),
-          h('button', { type: 'button', onclick: () => { if (confirm('Ștergi statisticile pentru ' + (r.e || app) + '? Nu se poate anula.')) { sterge(app); const ramase = aplicatii(); app = ramase[0] ? ramase[0].app : app; deseneaza(); } } }, 'Șterge statisticile')) : null].filter(Boolean));
+          h('button', { type: 'button', onclick: () => { if (confirm('Ștergi statisticile pentru ' + (r.e || app) + '? Nu se poate anula.')) { sterge(app); if (!(o.app || curent)) { const ramase = aplicatii(); app = ramase[0] ? ramase[0].app : app; } deseneaza(); } } }, 'Șterge statisticile')) : null].filter(Boolean));
     }
     fer.append(h('div', { class: 'st-cap' }, h('h2', {}, '📊 Statisticile tale'), h('button', { type: 'button', class: 'st-x', 'aria-label': 'Închide', onclick: inchide }, '✕')), corp);
     fond.append(fer); fond.addEventListener('click', e => { if (e.target === fond) inchide(); });

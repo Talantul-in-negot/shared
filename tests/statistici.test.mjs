@@ -119,7 +119,7 @@ test('robotul răspunde la „Cum mă descurc?” și „Ce greșeli am făcut?�
   assert.match(text, /Verb: 0 din 1/); assert.match(text, /Substantiv: 1 din 1/);
   w.Robotel.ask('Ce greșeli am făcut?');
   text = w.document.querySelector('.helper-pop').textContent;
-  assert.match(text, /Greșelile de reluat \(1\)/); assert.match(text, /Alege verbul → a merge/);
+  assert.match(text, /Greșeli azi \(1\)/); assert.match(text, /Greșeli în ultimele 7 zile \(1\)/); assert.match(text, /Alege verbul → a merge/);
   assert.ok([...w.document.querySelectorAll('.helper-pop button')].some(b => /Deschide statisticile/.test(b.textContent)));
 });
 
@@ -161,4 +161,15 @@ test('„Deschide statisticile” deschide direct ecranul', () => {
   w.Robotel.init({ treiD: false });
   w.Robotel.open(); w.Robotel.ask('Deschide statisticile');
   assert.ok(w.document.querySelector('.st-fond'));
+});
+
+test('greșelile se împart pe azi și ultimele 7 zile', () => {
+  const app = 'perioade';
+  S.log(app, { e: 'T', s: 'A', ok: false, q: 'vechea', c: 'x' }, ziua(1));
+  S.log(app, { e: 'T', s: 'A', ok: false, q: 'din saptamana', c: 'y' }, ziua(8));
+  S.log(app, { e: 'T', s: 'A', ok: false, q: 'de azi', c: 'z' }, ziua(14));
+  const r = S.rezumat(app, ziua(14));
+  assert.deepEqual(Array.from(r.greseliAzi, g => g.q), ['de azi']);
+  assert.deepEqual(Array.from(r.greseliSapt, g => g.q), ['de azi', 'din saptamana']);
+  assert.equal(r.deReluat.length, 3);
 });
