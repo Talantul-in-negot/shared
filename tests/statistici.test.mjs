@@ -39,12 +39,12 @@ test('greșeala păstrează răspunsul corect și cel dat; se repetă → contor
   assert.deepEqual([r.deReluat[0].n, r.deReluat[0].c, r.deReluat[0].a], [3, 'a merge', 'a mere']);
 });
 
-test('o întrebare greșită apoi răspunsă corect nu mai e „de reluat”', () => {
+test('o greșeală răspunsă ulterior corect rămâne în „de reluat”, marcată corectată', () => {
   curat();
   S.log('ro', { s: 'Verb', ok: false, q: 'Infinitivul', c: 'a merge', a: 'x' }, ziua(10));
   S.log('ro', { s: 'Verb', ok: true, q: 'Infinitivul' }, ziua(11));
   const r = S.rezumat('ro', ziua(11));
-  assert.equal(r.gresite, 1); assert.equal(r.deReluat.length, 0);
+  assert.equal(r.gresite, 1); assert.equal(r.deReluat.length, 1); assert.equal(r.deReluat[0].r, true);
   S.log('ro', { s: 'Verb', ok: false, q: 'Infinitivul', c: 'a merge', a: 'y' }, ziua(12)); // greșită din nou
   assert.equal(S.rezumat('ro', ziua(12)).deReluat.length, 1);
 });

@@ -87,7 +87,7 @@
       .sort((a, b) => b.n - a.n || a.s.localeCompare(b.s));
     return {
       e: d.e, n: d.n, ok: d.ok, gresite: d.n - d.ok, pct: proc(d.ok, d.n), azi: zile(1), sapt: zile(7), sectiuni,
-      deReluat: d.g.filter(x => !x.r).sort((a, b) => b.n - a.n || b.t - a.t),
+      deReluat: d.g.slice().sort((a, b) => b.n - a.n || b.t - a.t),
       toateGresite: d.g.length, greseliAzi: dela(1), greseliSapt: dela(7),
     };
   }
