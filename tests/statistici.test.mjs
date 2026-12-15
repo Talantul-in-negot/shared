@@ -183,3 +183,14 @@ test('„Cum mă descurc?” nu repetă aceeași cifră pe perioade', () => {
   assert.match(text, /Ai răspuns la 2 întrebări/);
   assert.doesNotMatch(text, /Azi:|Ultimele 7 zile:/); // totul e de azi: nimic nou de spus
 });
+
+test('fereastra robotului se închide la clic în afara ei, nu și în ea sau pe robot', () => {
+  const w = pagina();
+  w.Robotel.init({ treiD: false });
+  const pop = w.document.querySelector('.helper-pop');
+  const apasa = el => el.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  w.Robotel.open(); apasa(pop); assert.equal(pop.hidden, false);
+  apasa(w.document.querySelector('.mascot')); assert.equal(pop.hidden, false); // robotul are propriul comutator
+  apasa(w.document.body); assert.equal(pop.hidden, true);
+  w.Robotel.open(); apasa(pop.querySelector('.helper-head, *')); assert.equal(pop.hidden, false);
+});
