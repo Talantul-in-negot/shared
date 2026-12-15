@@ -173,3 +173,13 @@ test('greșelile se împart pe azi și ultimele 7 zile', () => {
   assert.deepEqual(Array.from(r.greseliSapt, g => g.q), ['de azi', 'din saptamana']);
   assert.equal(r.deReluat.length, 3);
 });
+
+test('„Cum mă descurc?” nu repetă aceeași cifră pe perioade', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română', sectiune: q => q.key });
+  raspuns(w, { q: 'a', key: 'X' }, true, 'a', 'a'); raspuns(w, { q: 'b', key: 'X' }, true, 'b', 'b');
+  w.Robotel.init({ treiD: false }); w.Robotel.open(); w.Robotel.ask('Cum mă descurc?');
+  const text = w.document.querySelector('.helper-pop').textContent;
+  assert.match(text, /Ai răspuns la 2 întrebări/);
+  assert.doesNotMatch(text, /Azi:|Ultimele 7 zile:/); // totul e de azi: nimic nou de spus
+});

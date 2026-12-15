@@ -125,6 +125,14 @@
   // ---------- răspunsul robotului ----------
   // „Cum mă descurc?”, „Câte întrebări am răspuns?”, „Ce greșeli am făcut?”, „Statistici la toate aplicațiile”
   const POTRIVIRE = /statistic|cum ma descurc|cum stau|cate (intrebari|raspunsuri|exercitii)|(intrebari|raspunsuri) (am )?(raspuns|dat)|(ce|care|cate) (sunt |au fost )?(greseli|greselile)|greselile mele|ce am gresit|rezultatele mele/;
+  // „Azi” și „ultimele 7 zile” doar când spun altceva decât totalul (altfel repetă aceeași cifră)
+  function perioade(r) {
+    const p = [];
+    if (r.sapt.n < r.n) p.push('Ultimele 7 zile: ' + r.sapt.n + ' (' + r.sapt.ok + ' corecte).');
+    if (r.azi.n < r.sapt.n) p.unshift('Azi: ' + r.azi.n + ' (' + r.azi.ok + ' corecte).');
+    else if (r.azi.n < r.n && !p.length) p.push('Azi: ' + r.azi.n + ' (' + r.azi.ok + ' corecte).');
+    return p.join(' ');
+  }
   function raspunde(q, R) {
     if (!curent || !R || !R.h) return null;
     const n = R.norm(q);
@@ -150,7 +158,7 @@
       const r = rezumat(x.app), cap = (toate ? (x.e || x.app) + ': ai' : 'Ai');
       const parti = [h('p', {}, h('b', {}, cap + ' răspuns la ' + plural(r.n, 'întrebare', 'întrebări') + ': ' + r.ok + ' corecte, ' + r.gresite + ' greșite (' + r.pct + '%).'))];
       if (!doarGreseli) {
-        parti.push(h('p', {}, 'Azi: ' + r.azi.n + ' (' + r.azi.ok + ' corecte). Ultimele 7 zile: ' + r.sapt.n + ' (' + r.sapt.ok + ' corecte).'));
+        const pe = perioade(r); if (pe) parti.push(h('p', {}, pe));
       }
       if (doarGreseli) {
         const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, z.q + (z.c ? ' → ' + z.c : '') + (z.n > 1 ? ' (de ' + z.n + ' ori)' : '')))) : h('p', {}, 'Nicio greșeală. Bravo!'));
@@ -196,7 +204,7 @@
       h('div', {}, h('b', {}, String(r.n)), h('span', {}, 'răspunsuri')),
       h('div', {}, h('b', {}, String(r.ok)), h('span', {}, 'corecte')),
       h('div', {}, h('b', {}, r.pct + '%'), h('span', {}, 'reușită'))));
-    corp.push(h('p', {}, 'Azi: ' + r.azi.n + ' (' + r.azi.ok + ' corecte). Ultimele 7 zile: ' + r.sapt.n + ' (' + r.sapt.ok + ' corecte). Greșite în total: ' + r.gresite + '.'));
+    corp.push(h('p', {}, [perioade(r), 'Greșite în total: ' + r.gresite + '.'].filter(Boolean).join(' ')));
     if (r.sectiuni.length) {
       corp.push(h('h3', {}, 'Pe secțiuni'));
       r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
