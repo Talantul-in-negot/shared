@@ -155,9 +155,6 @@
       if (doarGreseli) {
         const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, z.q + (z.c ? ' → ' + z.c : '') + (z.n > 1 ? ' (de ' + z.n + ' ori)' : '')))) : h('p', {}, 'Nicio greșeală. Bravo!'));
         lista2('Greșeli azi', r.greseliAzi); lista2('Greșeli în ultimele 7 zile', r.greseliSapt);
-      } else if (r.deReluat.length) {
-        parti.push(h('p', { class: 'helper-kind' }, doarGreseli ? 'Greșelile de reluat (' + r.deReluat.length + ')' : 'De reluat (' + r.deReluat.length + ')'),
-          h('ul', { class: 'st-lista' }, ...r.deReluat.slice(0, doarGreseli ? 8 : 3).map(g => h('li', {}, g.q + (g.c ? ' → ' + g.c : '') + (g.n > 1 ? ' (de ' + g.n + ' ori)' : '')))));
       }
       if (doarGreseli) parti.push(deschide(x.app));
       return h('div', { class: 'helper-card' }, ...parti);
