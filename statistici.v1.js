@@ -151,7 +151,6 @@
       const parti = [h('p', {}, h('b', {}, cap + ' răspuns la ' + plural(r.n, 'întrebare', 'întrebări') + ': ' + r.ok + ' corecte, ' + r.gresite + ' greșite (' + r.pct + '%).'))];
       if (!doarGreseli) {
         parti.push(h('p', {}, 'Azi: ' + r.azi.n + ' (' + r.azi.ok + ' corecte). Ultimele 7 zile: ' + r.sapt.n + ' (' + r.sapt.ok + ' corecte).'));
-        if (r.sectiuni.length) parti.push(h('p', { class: 'helper-kind' }, 'Pe secțiuni'), h('ul', { class: 'st-lista' }, ...r.sectiuni.slice(0, 8).map(s => h('li', {}, s.s + ': ' + s.ok + ' din ' + s.n + ' (' + s.pct + '%)'))));
       }
       if (doarGreseli) {
         const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, z.q + (z.c ? ' → ' + z.c : '') + (z.n > 1 ? ' (de ' + z.n + ' ori)' : '')))) : h('p', {}, 'Nicio greșeală. Bravo!'));
@@ -160,7 +159,7 @@
         parti.push(h('p', { class: 'helper-kind' }, doarGreseli ? 'Greșelile de reluat (' + r.deReluat.length + ')' : 'De reluat (' + r.deReluat.length + ')'),
           h('ul', { class: 'st-lista' }, ...r.deReluat.slice(0, doarGreseli ? 8 : 3).map(g => h('li', {}, g.q + (g.c ? ' → ' + g.c : '') + (g.n > 1 ? ' (de ' + g.n + ' ori)' : '')))));
       }
-      parti.push(deschide(x.app));
+      if (doarGreseli) parti.push(deschide(x.app));
       return h('div', { class: 'helper-card' }, ...parti);
     });
     return { gasit: true, noduri };

@@ -116,7 +116,7 @@ test('robotul răspunde la „Cum mă descurc?” și „Ce greșeli am făcut?�
   w.Robotel.open(); w.Robotel.ask('Cum mă descurc?');
   let text = w.document.querySelector('.helper-pop').textContent;
   assert.match(text, /Ai răspuns la 2 întrebări: 1 corecte, 1 greșite \(50%\)/);
-  assert.match(text, /Verb: 0 din 1/); assert.match(text, /Substantiv: 1 din 1/);
+  assert.doesNotMatch(text, /Pe secțiuni/); assert.ok(![...w.document.querySelectorAll(".helper-pop .helper-card button")].some(b => /Deschide statisticile/.test(b.textContent)));
   w.Robotel.ask('Ce greșeli am făcut?');
   text = w.document.querySelector('.helper-pop').textContent;
   assert.match(text, /Greșeli azi \(1\)/); assert.match(text, /Greșeli în ultimele 7 zile \(1\)/); assert.match(text, /Alege verbul → a merge/);
