@@ -26,7 +26,7 @@
        laDeschidere: R => {}, laInchidere: R => {},
      });
 
-   API: Robotel.open(), close(), toggle(), ask(q), say(q, noduri), react('happy'|'worry'|'sad'|'ok'),
+   API: Robotel.open(), close(), toggle(), ask(q), say(q, noduri), react('happy'|'worry'|'sad'|'ok'), sarbatoreste() (sau document.dispatchEvent(new CustomEvent('robotel:bucurie'))),
         Robotel.h, norm, stem, cut (unelte), Robotel.svg. Alias vechi: window.HELPER, window.ROBOTEL. */
 (function () {
   'use strict';
@@ -49,6 +49,9 @@
   .mascot.worry .m-ok{display:none}.mascot.worry .m-worry{display:inline}.mascot.worry .tip{fill:#ff8a65}
   .mascot.happy .m-ok{display:none}.mascot.happy .m-happy{display:inline}
   .mascot.hop svg{animation:bot-hop .55s ease-out,bot-float 3.2s ease-in-out .55s infinite}
+  .mascot.party svg{animation:bot-party 2.4s ease-in-out,bot-float 3.2s ease-in-out 2.4s infinite}
+  @keyframes bot-party{0%{transform:translateY(0) rotate(0)}15%{transform:translateY(-22px) rotate(0)}30%{transform:translateY(0) rotate(180deg)}45%{transform:translateY(-22px) rotate(360deg)}60%{transform:translateY(0) rotate(360deg)}75%{transform:translateY(-22px) rotate(360deg)}100%{transform:translateY(0) rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.mascot.party svg{animation:bot-hop .55s ease-out}}
   @keyframes bot-float{0%,100%{transform:translateY(0) rotateY(-8deg)}50%{transform:translateY(-5px) rotateY(8deg)}}
   @keyframes bot-tilt{0%,70%,100%{transform:rotate(0)}78%{transform:rotate(-7deg)}88%{transform:rotate(5deg)}}
   @keyframes bot-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
@@ -229,7 +232,7 @@
     <div class="helper-out" data-rb="raspuns" aria-live="polite"></div>
     <p class="helper-note">{nota}</p></div>`;
 
-  const R = { v: 2, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, titlu() {}, ask() {}, say() {}, react() {} };
+  const R = { v: 2, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, sarbatoreste() {}, titlu() {}, ask() {}, say() {}, react() {} };
   let started = false;
 
   R.init = function (cfg) {
@@ -464,7 +467,8 @@
       var tip = new T.Mesh(new T.SphereGeometry(0.13, 32, 24), tipMat); tip.position.y = 1.34; head.add(tip);
       // little arms
       var arms = [-1, 1].map(function (s) { var a = new T.Mesh(new T.SphereGeometry(1, 32, 24), std(0x2f6fb8, 0.35, 0.1)); a.scale.set(0.16, 0.24, 0.16); a.position.set(s * 1.0, -0.62, 0.15); g.add(a); return a; });
-      var self = { el: ren.domElement, mood: 'ok', hopAt: -9, look: 0, lookY: 0, waveAt: -9 };
+      var self = { el: ren.domElement, mood: 'ok', hopAt: -9, look: 0, lookY: 0, waveAt: -9, partyAt: -9 };
+      self.party = function (t) { self.partyAt = t; self.hopAt = t; };
       self.wave = function (t) { self.waveAt = t; self.hopAt = t; };
       self.setMood = function (m) {
         self.mood = m;
@@ -478,6 +482,9 @@
         self.lastT = t;
         var a = still ? 0 : 1, dt = t - self.hopAt, hop = dt < 0.6 ? Math.sin(dt / 0.6 * Math.PI) * 0.35 : 0;
         var cheer = self.mood === 'happy' && dt < 2.2 ? dt / 2.2 * Math.PI * 2 : 0;
+        // bucurie mare (realizare): trei sărituri, două rotiri complete, brațele sus
+        var pd = t - self.partyAt, party = pd >= 0 && pd < 2.8, pk = party ? pd / 2.8 : 0;
+        if (party) { hop = Math.abs(Math.sin(pk * Math.PI * 3)) * 0.6; cheer = (1 - Math.pow(1 - pk, 2)) * Math.PI * 4; }
         g.position.y = a * (Math.sin(t * 1.8) * 0.07 + hop);
         g.rotation.y = a * (Math.sin(t * 0.6) * 0.2 + self.look * 0.75) + cheer;
         head.rotation.x = a * self.lookY * 0.5;
@@ -485,7 +492,7 @@
         var wd = t - self.waveAt, waving = wd >= 0 && wd < 2.2, bd = wd - 0.1;
         var blink = ((t % 4.3) < 0.13 || (bd > 0 && bd < 0.14) || (bd > 0.35 && bd < 0.49)) ? 0.15 : 1;
         eyes.forEach(function (e) { e.scale.y = 0.17 * blink; e.position.x = Math.sign(e.position.x) * 0.3 + self.look * 0.1; e.position.y = 0.08 - self.lookY * 0.08; });
-        arms.forEach(function (arm, i) { if (i && waving) { arm.position.set(1.18, -0.05, 0.2); arm.rotation.z = a * Math.sin(wd * 15) * 0.7; return; } arm.position.set((i ? 1 : -1) * 1.0, -0.62, 0.15); arm.rotation.z = a * (self.mood === 'happy' && dt < 2.2 ? (i ? -1 : 1) * Math.sin(t * 9) * 0.6 : Math.sin(t * 1.8 + i) * 0.15); });
+        arms.forEach(function (arm, i) { if (party && a) { arm.position.set((i ? 1 : -1) * 1.05, 0.25, 0.15); arm.rotation.z = (i ? -1 : 1) * (2.3 + Math.sin(pd * 14) * 0.35); return; } if (i && waving) { arm.position.set(1.18, -0.05, 0.2); arm.rotation.z = a * Math.sin(wd * 15) * 0.7; return; } arm.position.set((i ? 1 : -1) * 1.0, -0.62, 0.15); arm.rotation.z = a * (self.mood === 'happy' && dt < 2.2 ? (i ? -1 : 1) * Math.sin(t * 9) * 0.6 : Math.sin(t * 1.8 + i) * 0.15); });
         tipMat.emissiveIntensity = 0.6 + 0.4 * Math.sin(t * 3.5);
         ren.render(scene, cam);
       };
@@ -545,7 +552,16 @@
       if (mood !== 'ok') moodTimer = setTimeout(() => { moodClass('ok'); BOTS.forEach(b => b.setMood('ok')); }, 2600);
     }
 
-    Object.assign(R, { open, close, toggle, ask, say, react, lookAt, el: { pop, mascot, out, input, chips } });
+    // realizare în aplicație (insignă, nivel nou, pagină terminată, test trecut): robotul sare și se învârte de bucurie
+    let partyTimer = 0;
+    function sarbatoreste() {
+      BOTS.forEach(b => { b.setMood('happy'); b.party(clock()); });
+      if (ownMascot) { moodClass('happy'); mascot.classList.remove('party'); void mascot.offsetWidth; mascot.classList.add('party'); }
+      clearTimeout(partyTimer);
+      partyTimer = setTimeout(() => { moodClass('ok'); BOTS.forEach(b => b.setMood('ok')); if (ownMascot) mascot.classList.remove('party'); }, 3000);
+    }
+    document.addEventListener('robotel:bucurie', sarbatoreste);
+    Object.assign(R, { open, close, toggle, ask, say, react, sarbatoreste, lookAt, el: { pop, mascot, out, input, chips } });
     window.HELPER = { open, close, toggle, ask, react, robot: R.svg }; // nume vechi, păstrate pentru compatibilitate
     window.ROBOTEL = { react };
     return R;

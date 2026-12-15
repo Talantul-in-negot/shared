@@ -194,3 +194,12 @@ test('fereastra robotului se închide la clic în afara ei, nu și în ea sau pe
   apasa(w.document.body); assert.equal(pop.hidden, true);
   w.Robotel.open(); apasa(pop.querySelector('.helper-head, *')); assert.equal(pop.hidden, false);
 });
+
+test('robotul sărbătorește la evenimentul „robotel:bucurie” și revine singur', async () => {
+  const w = pagina();
+  w.Robotel.init({ treiD: false });
+  const m = w.document.querySelector('.mascot');
+  w.document.dispatchEvent(new w.CustomEvent('robotel:bucurie'));
+  assert.ok(m.classList.contains('party') && m.classList.contains('happy'));
+  w.Robotel.sarbatoreste(); assert.ok(m.classList.contains('party')); // un al doilea eveniment repornește animația
+});

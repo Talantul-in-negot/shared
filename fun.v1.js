@@ -118,7 +118,7 @@
       result(pct) {
         streak = 0; hop('hop');
         say(pct === 100 ? 'Perfect! Ești de aur! 🏆' : pct >= 70 ? 'Felicitări, ai trecut! 🎉' : 'Mai repetă puțin și vei reuși! 💪', 5000);
-        if (pct >= 70) confetti(pct === 100 ? 110 : 60, innerWidth / 2, innerHeight * 0.45);
+        if (pct >= 70) { confetti(pct === 100 ? 110 : 60, innerWidth / 2, innerHeight * 0.45); document.dispatchEvent(new CustomEvent('robotel:bucurie')); }
       },
       bindHelper, tip() { hop('hop'); say(pick(TIPS), 5000); },
       helperSaid(ok) { mascot.classList.toggle('worry', !ok); hop(ok ? 'hop' : 'shake'); },

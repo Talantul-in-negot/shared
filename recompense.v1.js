@@ -125,7 +125,7 @@
       if (c.nivel != null) mesaje.unshift(`⭐ Nivel nou: ${c.nivel + 1} · ${o.niveluri[c.nivel][1]}!`);
       const arata = mesaje.length > 3 ? mesaje.slice(0, 2).concat(`… și încă ${mesaje.length - 2} insigne noi`) : mesaje;
       arata.forEach(toast);
-      if (mesaje.length) { placuta.classList.remove('rc-hop'); void placuta.offsetWidth; placuta.classList.add('rc-hop'); }
+      if (mesaje.length) { document.dispatchEvent(new CustomEvent('robotel:bucurie')); placuta.classList.remove('rc-hop'); void placuta.offsetWidth; placuta.classList.add('rc-hop'); }
     }
     // „+XP” lângă plăcuță; răspunsurile venite deodată (la test) se adună
     let plus = 0, plusEl = null, plusT;
