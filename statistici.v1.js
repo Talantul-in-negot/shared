@@ -33,7 +33,7 @@
 
   // ---------- stocare ----------
   const depozit = () => { try { return root.localStorage || null; } catch (e) { return null; } };
-  const gol = () => ({ e: '', n: 0, ok: 0, s: {}, z: {}, g: [] });
+  const gol = () => ({ e: '', p: '', n: 0, ok: 0, s: {}, z: {}, g: [] });
   function citeste(app) {
     const ls = depozit(); if (!ls) return gol();
     try {
@@ -41,6 +41,7 @@
       if (!o || typeof o !== 'object') return gol();
       const d = gol();
       d.e = typeof o.e === 'string' ? o.e : '';
+      d.p = typeof o.p === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.p) ? o.p : '';
       d.n = +o.n > 0 ? +o.n : 0; d.ok = +o.ok > 0 ? +o.ok : 0;
       if (o.s && typeof o.s === 'object' && !Array.isArray(o.s)) for (const k in o.s) { const v = o.s[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.s[k] = [+v[0], +v[1]]; }
       if (o.z && typeof o.z === 'object' && !Array.isArray(o.z)) for (const k in o.z) { const v = o.z[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.z[k] = [+v[0], +v[1]]; }
@@ -53,6 +54,7 @@
   // ---------- jurnalul (logică pură) ----------
   function aplica(d, ev, now) {
     const ok = !!ev.ok, s = taie(ev.s || 'General', 60) || 'General';
+    if (!d.p) d.p = Object.keys(d.z).sort()[0] || azi(now); // prima zi cunoscută (la date vechi: cea mai veche zi păstrată)
     d.n++; if (ok) d.ok++;
     const a = d.s[s] || (d.s[s] = [0, 0]); a[0]++; if (ok) a[1]++;
     const z = azi(now), zz = d.z[z] || (d.z[z] = [0, 0]); zz[0]++; if (ok) zz[1]++;
@@ -85,7 +87,10 @@
     const dela = n => d.g.filter(x => x.t >= incepe(n)).sort((a, b) => b.t - a.t);
     const sectiuni = Object.keys(d.s).map(s => ({ s, n: d.s[s][0], ok: d.s[s][1], gresite: d.s[s][0] - d.s[s][1], pct: proc(d.s[s][1], d.s[s][0]) }))
       .sort((a, b) => b.n - a.n || a.s.localeCompare(b.s));
+    const zk = Object.keys(d.z).sort(), sumaZile = zk.reduce((t, k) => t + d.z[k][0], 0);
     return {
+      prima: d.p || zk[0] || '', completa: sumaZile === d.n,
+      peZile: zk.slice(-7).reverse().map(k => ({ zi: k, n: d.z[k][0], ok: d.z[k][1] })),
       e: d.e, n: d.n, ok: d.ok, gresite: d.n - d.ok, pct: proc(d.ok, d.n), azi: zile(1), sapt: zile(7), sectiuni,
       deReluat: d.g.slice().sort((a, b) => b.n - a.n || b.t - a.t),
       toateGresite: d.g.length, greseliAzi: dela(1), greseliSapt: dela(7),
@@ -125,6 +130,7 @@
   // ---------- răspunsul robotului ----------
   // „Cum mă descurc?”, „Câte întrebări am răspuns?”, „Ce greșeli am făcut?”, „Statistici la toate aplicațiile”
   const POTRIVIRE = /statistic|cum ma descurc|cum stau|cate (intrebari|raspunsuri|exercitii)|(intrebari|raspunsuri) (am )?(raspuns|dat)|(ce|care|cate) (sunt |au fost )?(greseli|greselile)|greselile mele|ce am gresit|rezultatele mele/;
+  const dataRo = z => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(z || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('ro-RO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
   // „Azi” și „ultimele 7 zile” doar când spun altceva decât totalul (altfel repetă aceeași cifră)
   function perioade(r) {
     const p = [];
@@ -159,6 +165,9 @@
       const parti = [h('p', {}, h('b', {}, cap + ' răspuns la ' + plural(r.n, 'întrebare', 'întrebări') + ': ' + r.ok + ' corecte, ' + r.gresite + ' greșite (' + r.pct + '%).'))];
       if (!doarGreseli) {
         const pe = perioade(r); if (pe) parti.push(h('p', {}, pe));
+        if (r.prima) parti.push(h('p', {}, 'Numărate de la ' + dataRo(r.prima) + (r.completa ? '' : ' (zilele mai vechi nu se mai păstrează, dar totalul le include)') + '.'));
+        if (r.peZile.length > 1) parti.push(h('p', {}, 'Pe zile: ' + r.peZile.map(z => dataRo(z.zi).replace(/ \d{4}$/, '') + ' ' + z.n + ' (' + z.ok + ' corecte)').join(' · ') + '.'));
+        parti.push(h('p', { class: 'helper-kind' }, '📱 Datele sunt de pe acest dispozitiv: le citesc din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului, nu apar.'));
       }
       if (doarGreseli) {
         const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, z.q + (z.c ? ' → ' + z.c : '') + (z.n > 1 ? ' (de ' + z.n + ' ori)' : '')))) : h('p', {}, 'Nicio greșeală. Bravo!'));
@@ -205,6 +214,12 @@
       h('div', {}, h('b', {}, String(r.ok)), h('span', {}, 'corecte')),
       h('div', {}, h('b', {}, r.pct + '%'), h('span', {}, 'reușită'))));
     corp.push(h('p', {}, [perioade(r), 'Greșite în total: ' + r.gresite + '.'].filter(Boolean).join(' ')));
+    if (r.prima) corp.push(h('p', {}, h('b', {}, 'Numărate de la ' + dataRo(r.prima)), r.completa ? '.' : ' (zilele mai vechi nu se mai păstrează, dar totalul le include).'));
+    if (r.peZile.length > 1) {
+      corp.push(h('h3', {}, 'Pe zile'));
+      r.peZile.forEach(z => corp.push(h('div', { class: 'st-rand' }, h('span', {}, dataRo(z.zi)), h('b', {}, z.ok + '/' + z.n + ' · ' + proc(z.ok, z.n) + '%'))));
+    }
+    corp.push(h('p', { class: 'st-gol' }, '📱 Datele sunt de pe acest dispozitiv: sunt citite din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului, nu apar.'));
     if (r.sectiuni.length) {
       corp.push(h('h3', {}, 'Pe secțiuni'));
       r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
