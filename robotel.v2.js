@@ -26,13 +26,130 @@
        laDeschidere: R => {}, laInchidere: R => {},
      });
 
-   API: Robotel.open(), close(), toggle(), ask(q), say(q, noduri), react('happy'|'worry'|'sad'|'ok'), sarbatoreste() (sau document.dispatchEvent(new CustomEvent('robotel:bucurie'))),
+   API: Robotel.open(), close(), toggle(), ask(q), say(q, noduri), react('happy'|'worry'|'sad'|'ok'), sarbatoreste({ icon, puncte, text, mare }) (sau document.dispatchEvent(new CustomEvent('robotel:bucurie', { detail }))): robotul sare, iar cu detalii apare și iconița 3D cu punctele,
         Robotel.h, norm, stem, cut (unelte), Robotel.svg. Alias vechi: window.HELPER, window.ROBOTEL. */
 (function () {
   'use strict';
   // three.js stă lângă motor (shared/vendor), pe același site cu aplicațiile: nicio sursă din afară nu rulează în pagini.
   const THREE_URL = ((typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || 'https://talantul-in-negot.github.io/shared/robotel.v2.js').replace(/[^/]*$/, '') + 'vendor/three.r128.min.js';
   if (typeof window !== 'undefined' && window.Robotel && window.Robotel.v === 2) return;
+
+  // ---------- sărbătoarea cu iconiță (realizări) ----------
+  // O iconiță 3D sare lângă robot, cu numărul de puncte care crește și o frază scurtă. Fără canvas, fără particule:
+  // cel mult 8 steluțe mici. Aplicația trimite document.dispatchEvent(new CustomEvent('robotel:bucurie', { detail }))
+  // sau Robotel.sarbatoreste(detail), cu detail = { icon: 'star'|'trophy'|'flame'|'bible', puncte: n, text, mare }.
+  // Fără detail robotul doar sare, ca înainte.
+  const SARB_ICOANE = { star: 1, trophy: 1, flame: 1, bible: 1 };
+  const SARB_CSS = `
+  .rb-sarb{position:fixed;z-index:60;width:190px;pointer-events:none;display:flex;flex-direction:column;align-items:center;font-family:inherit}
+  .rb-sarb .ic{position:relative;width:76px;height:76px;transform-origin:50% 100%;animation:rb-sare 1.9s cubic-bezier(.3,.7,.4,1) both}
+  .rb-sarb.mare .ic{width:96px;height:96px}
+  .rb-sarb .ic svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 5px rgba(120,70,0,.4)) drop-shadow(0 0 12px rgba(255,190,40,.8))}
+  .rb-sarb .ic::before{content:"";position:absolute;inset:-14px;border-radius:50%;background:radial-gradient(circle,rgba(255,215,90,.75),rgba(255,215,90,0) 68%);animation:rb-halo 1.9s ease-out both}
+  @keyframes rb-sare{0%{transform:translateY(60px) scale(.2);opacity:0}16%{transform:translateY(-34px) scale(1.12,.92);opacity:1}30%{opacity:1;transform:translateY(0) scale(1.12,.86)}40%{transform:translateY(-22px) scale(.97,1.05)}52%{transform:translateY(0) scale(1.06,.94)}62%{transform:translateY(-8px)}72%,88%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-14px) scale(.9);opacity:0}}
+  @keyframes rb-halo{0%{transform:scale(.3);opacity:0}30%{opacity:1}100%{transform:scale(1.5);opacity:0}}
+  .rb-sarb .nr{margin-top:6px;padding:3px 14px;border-radius:99px;background:linear-gradient(180deg,#fff7d6,#ffd75e);color:#7a4a00;font-weight:900;font-size:1.5rem;font-variant-numeric:tabular-nums;box-shadow:0 3px 8px rgba(160,100,0,.35),inset 0 1px 0 #fff;animation:rb-apare 1.9s ease both}
+  .rb-sarb .tx{margin-top:6px;max-width:190px;text-align:center;background:#fff;color:#241f3a;border-radius:12px;padding:6px 10px;font-weight:700;font-size:.85rem;box-shadow:0 3px 10px rgba(60,40,120,.25);animation:rb-apare 1.9s ease both}
+  @keyframes rb-apare{0%,12%{opacity:0;transform:translateY(8px) scale(.7)}26%{opacity:1;transform:none}88%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+  .rb-sarb .sp{position:absolute;width:16px;height:16px;left:50%;top:30px;animation:rb-sp 1.4s ease-out both}
+  .rb-sarb .sp svg{width:100%;height:100%}
+  @keyframes rb-sp{0%{opacity:0;transform:translate(0,0) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(180deg)}}
+  @media(prefers-reduced-motion:reduce){.rb-sarb .ic,.rb-sarb .ic::before,.rb-sarb .nr,.rb-sarb .tx{animation:rb-fade 1.9s ease both}.rb-sarb .sp{display:none}@keyframes rb-fade{0%{opacity:0}15%,85%{opacity:1}100%{opacity:0}}}`;
+  const SARB_SPRITE = `<svg id="rb-sprite" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="rbg-gold-h" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#b36400" /><stop offset="0.25" stop-color="#f4b61a" /><stop offset="0.45" stop-color="#fff0a0" />
+<stop offset="0.7" stop-color="#efa616" /><stop offset="1" stop-color="#9e5800" />
+</linearGradient>
+<linearGradient id="rbg-gold-v" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fff0a0" /><stop offset="0.5" stop-color="#ffc928" /><stop offset="1" stop-color="#d98200" />
+</linearGradient>
+<radialGradient id="rbg-fl-out" cx="0.45" cy="0.72" r="0.7">
+<stop offset="0" stop-color="#ffd23f" /><stop offset="0.55" stop-color="#ff9a1f" /><stop offset="1" stop-color="#e0401a" />
+</radialGradient>
+<linearGradient id="rbg-fl-in" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fffbe0" /><stop offset="1" stop-color="#ffc13a" />
+</linearGradient>
+<linearGradient id="rbg-fl-shade" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0.55" stop-color="#7a1500" stop-opacity="0" /><stop offset="1" stop-color="#7a1500" stop-opacity="0.45" />
+</linearGradient>
+<linearGradient id="rbg-page-l" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#fffbea" /><stop offset="1" stop-color="#e2d4a8" />
+</linearGradient>
+<linearGradient id="rbg-page-r" x1="1" y1="0" x2="0" y2="0">
+<stop offset="0" stop-color="#fffbea" /><stop offset="1" stop-color="#e2d4a8" />
+</linearGradient>
+<linearGradient id="rbg-cover" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#9a3128" /><stop offset="1" stop-color="#4a110e" />
+</linearGradient>
+<linearGradient id="rbg-spine" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#000" stop-opacity="0" /><stop offset="0.5" stop-color="#000" stop-opacity="0.38" /><stop offset="1" stop-color="#000" stop-opacity="0" />
+</linearGradient>
+</defs>
+<symbol id="rbi-star" viewBox="0 0 64 64">
+<g stroke="#c97a00" stroke-width="2.4" stroke-linejoin="round">
+<path fill="#ffe98a" d="M32 34 24.7 23.9 32 5Z M32 34 39.3 23.9 59.6 25Z M32 34 43.9 37.9 49 57.5Z M32 34 32 46.5 15 57.5Z M32 34 20.1 37.9 4.4 25Z" />
+<path fill="#f0a419" d="M32 34 32 5 39.3 23.9Z M32 34 59.6 25 43.9 37.9Z M32 34 49 57.5 32 46.5Z M32 34 15 57.5 20.1 37.9Z M32 34 4.4 25 24.7 23.9Z" />
+</g>
+<path d="M25 22 31.5 9" stroke="#fffbe0" stroke-width="2.6" stroke-linecap="round" opacity="0.85" fill="none" />
+</symbol>
+<symbol id="rbi-flame" viewBox="0 0 64 64">
+<g transform="translate(6.8 0.5) scale(0.42)">
+<path fill="url(#rbg-fl-out)" d="M62 6C66 34 98 52 98 92c0 30-17 50-38 50S22 122 22 92c0-18 8-30 17-40 2 12 8 20 14 22C48 50 52 26 62 6Z" />
+<path fill="url(#rbg-fl-shade)" d="M62 6C66 34 98 52 98 92c0 30-17 50-38 50S22 122 22 92c0-18 8-30 17-40 2 12 8 20 14 22C48 50 52 26 62 6Z" />
+<path fill="url(#rbg-fl-in)" d="M60 78c3 14 20 24 20 44 0 14-9 22-20 22s-20-8-20-22c0-10 6-16 10-24 2 6 5 9 8 9 0-10 1-20 2-29Z" />
+<path d="M43 60c-9 12-14 24-12 40" stroke="#fff" stroke-opacity="0.5" stroke-width="6" stroke-linecap="round" fill="none" />
+</g>
+</symbol>
+<symbol id="rbi-trophy" viewBox="0 0 64 64">
+<path d="M17 12H8c0 11 5 17 12 19M47 12h9c0 11-5 17-12 19" stroke="#c97a00" stroke-width="5.6" stroke-linecap="round" fill="none" />
+<path d="M17 12H8c0 11 5 17 12 19M47 12h9c0 11-5 17-12 19" stroke="url(#rbg-gold-v)" stroke-width="3" stroke-linecap="round" fill="none" />
+<path fill="url(#rbg-gold-h)" stroke="#a35c00" stroke-width="1.4" stroke-linejoin="round" d="M16 8h32v13c0 11-7 19-16 19S16 32 16 21Z" />
+<ellipse cx="32" cy="8" rx="16" ry="3.6" fill="#fff0a0" stroke="#a35c00" stroke-width="1.4" />
+<ellipse cx="32" cy="8.6" rx="12.6" ry="2.4" fill="#b8690a" />
+<path d="M22 14c-1 8 1 14 5 18" stroke="#fffbe0" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round" fill="none" />
+<path fill="url(#rbg-gold-h)" stroke="#a35c00" stroke-width="1.2" stroke-linejoin="round" d="M28 39h8l1.4 9h-10.8Z" />
+<path fill="url(#rbg-gold-h)" stroke="#a35c00" stroke-width="1.2" stroke-linejoin="round" d="M19 49.5h26l2 6.5H17Z" />
+<ellipse cx="32" cy="49.5" rx="13" ry="2.2" fill="#fff0a0" stroke="#a35c00" stroke-width="1" />
+</symbol>
+<symbol id="rbi-bible" viewBox="0 0 64 64">
+<path fill="url(#rbg-cover)" stroke="#3a0c0a" stroke-width="1.4" stroke-linejoin="round" d="M3 18 32 27 61 18V51L32 60 3 51Z" />
+<path fill="#d6c796" stroke="#a89560" stroke-width="0.8" stroke-linejoin="round" d="M7 47Q20 45 32 54v4Q20 50 7 52ZM57 47Q44 45 32 54v4Q44 50 57 52Z" />
+<path fill="url(#rbg-page-l)" stroke="#b8a46c" stroke-width="1" stroke-linejoin="round" d="M7 13Q20 11 32 19.5V54Q20 45 7 47Z" />
+<path fill="url(#rbg-page-r)" stroke="#b8a46c" stroke-width="1" stroke-linejoin="round" d="M57 13Q44 11 32 19.5V54Q44 45 57 47Z" />
+<path fill="url(#rbg-spine)" d="M26 17h12v38H26Z" />
+<path d="M11 20Q20 19 28 25M11 26Q20 25 28 31M11 32Q20 31 28 37M53 20Q44 19 36 25M53 26Q44 25 36 31M53 32Q44 31 36 37" stroke="#b8a46c" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="0.8" />
+</symbol>
+</svg>`;
+  const sarbSvg = (nume, clasa) => '<svg class="' + (clasa || '') + '" viewBox="0 0 64 64" aria-hidden="true"><use href="#rbi-' + nume + '"/></svg>';
+  function arataSarbatoare(o, ancora) {
+    if (typeof document === 'undefined' || !o || typeof o !== 'object') return;
+    const icon = SARB_ICOANE[o.icon] ? o.icon : 'star', puncte = Math.max(0, Math.floor(+o.puncte) || 0), text = typeof o.text === 'string' ? o.text.slice(0, 60) : '';
+    if (!o.icon && !puncte && !text) return;
+    if (!document.getElementById('rb-sarb-css')) { const st = document.createElement('style'); st.id = 'rb-sarb-css'; st.textContent = SARB_CSS; document.head.append(st); }
+    if (!document.getElementById('rb-sprite')) document.body.insertAdjacentHTML('beforeend', SARB_SPRITE);
+    document.querySelectorAll('.rb-sarb').forEach(e => e.remove());
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const w = document.createElement('div'); w.className = 'rb-sarb' + (o.mare ? ' mare' : ''); w.setAttribute('role', 'status');
+    const ic = document.createElement('div'); ic.className = 'ic'; ic.innerHTML = sarbSvg(icon); w.append(ic);
+    let nr = null;
+    if (puncte) { nr = document.createElement('div'); nr.className = 'nr'; nr.textContent = '+0'; w.append(nr); }
+    if (text) { const t = document.createElement('div'); t.className = 'tx'; t.textContent = text; w.append(t); }
+    if (!reduce) for (let i = 0; i < (o.mare ? 8 : 5); i++) {
+      const s = document.createElement('span'); s.className = 'sp'; s.innerHTML = sarbSvg('star');
+      s.style.setProperty('--dx', (Math.random() * 150 - 75) + 'px'); s.style.setProperty('--dy', -(70 + Math.random() * 90) + 'px'); s.style.animationDelay = (.25 + i * .09) + 's'; w.append(s);
+    }
+    // stă deasupra robotului, oriunde l-ar pune aplicația; fără robot, în colțul din dreapta-jos
+    const r = ancora && ancora.getBoundingClientRect && ancora.getBoundingClientRect();
+    const cx = r && r.width ? r.left + r.width / 2 : innerWidth - 49, sus = r && r.width ? r.top : innerHeight - 90;
+    w.style.left = Math.max(8, Math.min(innerWidth - 198, cx - 95)) + 'px'; w.style.bottom = Math.max(8, innerHeight - sus + 6) + 'px';
+    document.body.append(w);
+    if (nr) {
+      if (reduce) nr.textContent = '+' + puncte;
+      else { const t0 = performance.now() + 300, dur = 900; (function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / dur)); nr.textContent = '+' + Math.round(puncte * (1 - Math.pow(1 - k, 3))); if (k < 1 && w.isConnected) requestAnimationFrame(f); })(performance.now()); }
+    }
+    setTimeout(() => w.remove(), 2000);
+  }
 
   const CSS = `
   .mascot{position:fixed;right:14px;bottom:calc(var(--navh,0px) + 10px);z-index:40;width:70px;height:78px;border:0;background:transparent;
@@ -554,13 +671,14 @@
 
     // realizare în aplicație (insignă, nivel nou, pagină terminată, test trecut): robotul sare și se învârte de bucurie
     let partyTimer = 0;
-    function sarbatoreste() {
+    function sarbatoreste(detalii) {
+      arataSarbatoare(detalii, mascot);
       BOTS.forEach(b => { b.setMood('happy'); b.party(clock()); });
       if (ownMascot) { moodClass('happy'); mascot.classList.remove('party'); void mascot.offsetWidth; mascot.classList.add('party'); }
       clearTimeout(partyTimer);
       partyTimer = setTimeout(() => { moodClass('ok'); BOTS.forEach(b => b.setMood('ok')); if (ownMascot) mascot.classList.remove('party'); }, 3000);
     }
-    document.addEventListener('robotel:bucurie', sarbatoreste);
+    document.addEventListener('robotel:bucurie', e => sarbatoreste(e && e.detail));
     Object.assign(R, { open, close, toggle, ask, say, react, sarbatoreste, lookAt, el: { pop, mascot, out, input, chips } });
     window.HELPER = { open, close, toggle, ask, react, robot: R.svg }; // nume vechi, păstrate pentru compatibilitate
     window.ROBOTEL = { react };

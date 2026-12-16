@@ -203,3 +203,27 @@ test('robotul sărbătorește la evenimentul „robotel:bucurie” și revine si
   assert.ok(m.classList.contains('party') && m.classList.contains('happy'));
   w.Robotel.sarbatoreste(); assert.ok(m.classList.contains('party')); // un al doilea eveniment repornește animația
 });
+
+test('sărbătoarea cu iconiță: apare doar cu detalii, se înlocuiește, iconița necunoscută devine steluță, textul nu e HTML', async () => {
+  const w = pagina();
+  w.Robotel.init({ treiD: false });
+  w.document.dispatchEvent(new w.CustomEvent('robotel:bucurie')); // fără detalii: doar robotul
+  assert.equal(w.document.querySelector('.rb-sarb'), null);
+  w.document.dispatchEvent(new w.CustomEvent('robotel:bucurie', { detail: { icon: 'bible', text: '+1 capitol', mare: true } }));
+  let s = w.document.querySelectorAll('.rb-sarb');
+  assert.equal(s.length, 1);
+  assert.ok(s[0].classList.contains('mare'));
+  assert.match(s[0].querySelector('.ic').innerHTML, /#rbi-bible/);
+  assert.equal(s[0].querySelector('.tx').textContent, '+1 capitol');
+  assert.equal(s[0].querySelector('.nr'), null, 'fără puncte nu apare numărul');
+  assert.ok(w.document.getElementById('rb-sprite') && w.document.getElementById('rb-sarb-css'));
+  w.Robotel.sarbatoreste({ icon: 'nu-exista', puncte: 120, text: '<img src=x onerror=alert(1)>' });
+  s = w.document.querySelectorAll('.rb-sarb');
+  assert.equal(s.length, 1, 'o sărbătoare nouă o înlocuiește pe cea veche');
+  assert.match(s[0].querySelector('.ic').innerHTML, /#rbi-star/);
+  assert.equal(s[0].querySelector('.nr').textContent.startsWith('+'), true);
+  assert.equal(s[0].querySelector('.tx img'), null, 'textul se afișează ca text');
+  w.Robotel.sarbatoreste({ puncte: -5 }); // fără iconiță, text și puncte valide: nimic nou
+  assert.equal(w.document.querySelectorAll('.rb-sarb').length, 1);
+  assert.equal(w.document.querySelectorAll('#rb-sprite').length, 1, 'sprite-ul se adaugă o singură dată');
+});
