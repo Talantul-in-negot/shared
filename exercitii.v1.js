@@ -31,6 +31,12 @@
 
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // răspuns numeric: se compară ca număr („-3” ≠ „3”, „2,5” ≠ „25”, „2,5” = „2.5”); norm() ar șterge semnul și virgula
+  const numar = s => { const t = String(s).trim().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(',', '.'); return /^[-+]?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; };
+  const egal = (a, v) => {
+    const x = numar(a), y = numar(v); if (x !== null && y !== null) return x === y;
+    const sim = s => (String(s).match(/[-+*\/=^<>−–]/g) || []).join('').replace(/[−–]/g, '-'); // „1/2” ≠ „12”, „x-1” ≠ „x1”: simbolurile contează când e vorba de calcule
+    return norm(a) === norm(v) && (!/\d/.test(a) || sim(a) === sim(v)); };
   const gol = v => v == null || v === '' || (Array.isArray(v) && v.every(x => x === '' || x == null));
   // nota de la 1 la 10, cu două zecimale
   const nota = (right, total) => total ? Math.round((1 + 9 * right / total) * 100) / 100 : 1;
@@ -39,7 +45,7 @@
   const CORECT = {
     mcq: (q, v) => v === q.answer,
     tf: (q, v) => v === q.answer,
-    fill: (q, v, same) => !gol(v) && q.answers.some(a => same ? same(v, a, q) : norm(a) === norm(v)),
+    fill: (q, v, same) => !gol(v) && q.answers.some(a => same ? same(v, a, q) : egal(a, v)),
     match: (q, v) => Array.isArray(v) && q.pairs.every((p, k) => v[k] === p[1]),
     classify: (q, v) => Array.isArray(v) && q.items.every((it, k) => v[k] !== '' && v[k] != null && +v[k] === it.c),
   };

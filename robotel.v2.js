@@ -549,7 +549,7 @@
     if (form) form.onsubmit = e => { e.preventDefault(); ask(input.value); };
     if (xbtn) xbtn.onclick = close;
     mascot.onclick = toggle;
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !pop.hidden) close(); });
     // clic sau atingere în afara ferestrei (și a robotului): se închide, ca să poți folosi aplicația; ferestrele aplicației (ex. statisticile) nu o țin deschisă
     document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !mascot.contains(e.target)) close(); }, true);
 

@@ -24,8 +24,10 @@
 
   // ---------- stare persistată ----------
   const KEY = cfg.cheie;
-  const S = Object.assign({ studied: {}, best: {}, known: {}, wrong: {}, ok: {}, notions: {}, theme: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
-  const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+  // stocarea poate lipsi (mod privat, blocată) sau conține JSON stricat: aplicația pornește oricum, de la zero
+  const citeste = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+  const S = Object.assign({ studied: {}, best: {}, known: {}, wrong: {}, ok: {}, notions: {}, theme: '' }, citeste());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* fără stocare (sau plină): progresul rămâne doar în sesiune */ } };
   if (S.theme) document.documentElement.dataset.theme = S.theme;
   document.getElementById('theme').onclick = () => {
     S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -536,7 +538,7 @@
         h('div', { class: 'card' }, h('b', {}, Object.keys(S.wrong).length), 'întrebări de reluat')),
       h('h2', {}, T.peGrupe),
       D.units.map(u => { const p = unitProgress(u); return h('div', { class: 'card', style: 'margin:8px 0' }, h('b', {}, `${T.abr}${u.unit.number}. ${u.unit.title}`), h('div', { class: 'muted' }, `${unitNotions(u).done}/${unitNotions(u).total} noțiuni înțelese · ${p.done}/${p.total} lecții învățate`), h('div', { class: 'bar' }, h('i', { style: `width:${unitNotions(u).total ? Math.round(100 * unitNotions(u).done / unitNotions(u).total) : 0}%` }))); }),
-      h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { if (confirm('Ștergi tot progresul?')) { localStorage.removeItem(KEY); location.reload(); } } }, 'Resetează progresul')));
+      h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { if (confirm('Ștergi tot progresul?')) { try { localStorage.removeItem(KEY); } catch (e) { /* nimic de șters */ } location.reload(); } } }, 'Resetează progresul')));
   }
 
   // ce primesc paginile proprii ale materiei (cfg.rute, cfg.butoaneAcasa)

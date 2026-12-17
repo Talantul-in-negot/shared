@@ -227,3 +227,48 @@ test('sărbătoarea cu iconiță: apare doar cu detalii, se înlocuiește, iconi
   assert.equal(w.document.querySelectorAll('.rb-sarb').length, 1);
   assert.equal(w.document.querySelectorAll('#rb-sprite').length, 1, 'sprite-ul se adaugă o singură dată');
 });
+
+// ---------- reparații după review ----------
+test('statisticile răspund doar la întrebări despre progresul tău, nu la conținut', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română' });
+  w.Robotel.init({ treiD: false });
+  const R = w.Robotel;
+  for (const q of ['Ce este un studiu statistic?', 'populație statistică', 'câte întrebări sunt despre Spring?', 'ce greșeli sunt frecvente în română?', 'indicatori statistici'])
+    assert.equal(w.Statistici.raspunde(q, R), null, q);
+  for (const q of ['Cum mă descurc?', 'câte întrebări am răspuns?', 'Ce greșeli am făcut?', 'statistici', 'statisticile mele', 'Statistici la toate aplicațiile', 'deschide statisticile', 'arată-mi statisticile'])
+    assert.ok(w.Statistici.raspunde(q, R), q);
+});
+
+test('Escape închide doar statisticile când sunt deschise, apoi robotul', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română' });
+  w.Statistici.log('ro', { e: 'Română', s: 'A', ok: true, q: 'x' });
+  w.Robotel.init({ treiD: false });
+  const pop = w.document.querySelector('.helper-pop');
+  const esc = () => w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  w.Robotel.open(); w.Statistici.deschide({ app: 'ro' });
+  esc(); assert.equal(w.document.querySelector('.st-fond'), null); assert.equal(pop.hidden, false);
+  esc(); assert.equal(pop.hidden, true);
+  w.Statistici.deschide({ app: 'ro' }); w.Statistici.deschide({ app: 'ro' }); // redeschidere: fără ferestre sau listeneri în plus
+  assert.equal(w.document.querySelectorAll('.st-fond').length, 1);
+  esc(); assert.equal(w.document.querySelectorAll('.st-fond').length, 0);
+});
+
+test('lecțiile pornesc și cu stocare coruptă sau blocată', () => {
+  const ruleaza = (pregateste) => {
+    const dom = new JSDOM('<body><div id="app"></div><button id="theme"></button></body>', { url: 'https://talantul-in-negot.github.io/app/', runScripts: 'outside-only', pretendToBeVisual: true });
+    const w = dom.window; w.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    w.Element.prototype.scrollIntoView ??= function () {}; w.scrollTo = () => {};
+    pregateste(w); w.DATA = { units: [] };
+    w.eval(readFileSync(cale('lectii.v1.js'), 'utf8'));
+    w.Lectii.start({ cheie: 'k', titlu: 'Test' });
+    return w;
+  };
+  const coruptă = ruleaza(w => w.localStorage.setItem('k', '{nu e json'));
+  assert.ok(coruptă.document.getElementById('app').children.length > 0);
+  const nenumeric = ruleaza(w => w.localStorage.setItem('k', '"text"'));
+  assert.ok(nenumeric.document.getElementById('app').children.length > 0);
+  const blocata = ruleaza(w => { Object.defineProperty(w, 'localStorage', { get() { throw new w.DOMException('blocat', 'SecurityError'); } }); });
+  assert.ok(blocata.document.getElementById('app').children.length > 0);
+});

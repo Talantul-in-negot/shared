@@ -67,3 +67,11 @@ test('mesajul după notă', () => {
   assert.match(E.TEXTE.mesaj(6), /Bine/);
   assert.match(E.TEXTE.mesaj(3), /teoria/);
 });
+
+test('răspuns numeric: semnul și virgula contează', () => {
+  const ok = (a, v) => E.corect({ type: 'fill', answers: [a] }, v);
+  assert.equal(ok('-3', '3'), false); assert.equal(ok('-3', '-3'), true); assert.equal(ok('-3', '−3'), true);
+  assert.equal(ok('2,5', '25'), false); assert.equal(ok('2,5', '2,5'), true); assert.equal(ok('2,5', '2.5'), true);
+  assert.equal(ok('1/2', '12'), false); // rămâne comparația pe text pentru ce nu e număr
+  assert.equal(ok('Verbul', ' verbul '), true);
+});

@@ -115,7 +115,7 @@
   }
 
   // ---------- pornirea în aplicație ----------
-  let curent = null, eticheta = '';
+  let curent = null, eticheta = '', inchideAcum = null;
   function start(cfg) {
     curent = cfg.app; eticheta = cfg.eticheta || cfg.app;
     if (cfg.player === false) return;
@@ -129,7 +129,8 @@
 
   // ---------- răspunsul robotului ----------
   // „Cum mă descurc?”, „Câte întrebări am răspuns?”, „Ce greșeli am făcut?”, „Statistici la toate aplicațiile”
-  const POTRIVIRE = /statistic|cum ma descurc|cum stau|cate (intrebari|raspunsuri|exercitii)|(intrebari|raspunsuri) (am )?(raspuns|dat)|(ce|care|cate) (sunt |au fost )?(greseli|greselile)|greselile mele|ce am gresit|rezultatele mele/;
+  // doar întrebări despre PROGRESUL utilizatorului (persoana întâi sau comandă): „ce este un studiu statistic?” sau „câte întrebări sunt despre Spring?” rămân la aplicație
+  const POTRIVIRE = /cum ma descurc|cum stau\b|cate (intrebari|raspunsuri|exercitii) (am|ai)\b|(intrebari|raspunsuri) (am )?(raspuns|dat)\b|(ce|care|cate) greseli (am|ai)\b|greselile mele|ce am gresit|rezultatele mele|\bstatisticile? (mele|mea|tale|meu)\b|\bstatistici(le)? (la|pe) toate|^(vreau sa vad |da mi |arata mi )?statistici(le)?$|\b(deschide|arata|afiseaza|vezi|vreau sa vad)\b.*\bstatistici/;
   const dataRo = z => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(z || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('ro-RO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
   // „Azi” și „ultimele 7 zile” doar când spun altceva decât totalul (altfel repetă aceeași cifră)
   function perioade(r) {
@@ -240,10 +241,13 @@
     const apps = aplicatii(); let app = o.app || curent || (apps[0] && apps[0].app);
     const h = (tag, at, ...kids) => { const e = document.createElement(tag); for (const k in at || {}) { if (k.startsWith('on')) e[k] = at[k]; else e.setAttribute(k, at[k]); } kids.flat().forEach(c => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); }); return e; };
     if (!document.getElementById('statistici-css')) document.head.append(h('style', { id: 'statistici-css' }, CSS));
+    if (inchideAcum) inchideAcum(); // ferestrele vechi se închid corect (cu tot cu listener), nu doar se scot din pagină
     const vechi = document.querySelector('.st-fond'); if (vechi) vechi.remove();
     const fond = h('div', { class: 'st-fond' }), fer = h('div', { class: 'st-fer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Statistici' });
-    const inchide = () => { fond.remove(); document.removeEventListener('keydown', tasta); };
-    const tasta = e => { if (e.key === 'Escape') inchide(); };
+    const inchide = () => { fond.remove(); document.removeEventListener('keydown', tasta, true); if (inchideAcum === inchide) inchideAcum = null; };
+    // Escape închide doar statisticile: robotul (care ascultă tot pe document) vede defaultPrevented și rămâne cum e
+    const tasta = e => { if (e.key === 'Escape') { e.preventDefault(); inchide(); } };
+    inchideAcum = inchide;
     const corp = h('div', { class: 'st-corp' }); let perioada = 'azi';
     function deseneaza() {
       const lista = aplicatii();
@@ -255,7 +259,7 @@
     }
     fer.append(h('div', { class: 'st-cap' }, h('h2', {}, '📊 Statisticile tale'), h('button', { type: 'button', class: 'st-x', 'aria-label': 'Închide', onclick: inchide }, '✕')), corp);
     fond.append(fer); fond.addEventListener('click', e => { if (e.target === fond) inchide(); });
-    document.addEventListener('keydown', tasta);
+    document.addEventListener('keydown', tasta, true);
     document.body.append(fond); deseneaza();
     fer.querySelector('.st-x').focus();
   }
