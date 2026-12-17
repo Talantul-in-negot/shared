@@ -23,6 +23,9 @@
   'use strict';
 
   const PREFIX = 'stat:', MAX_GRESELI = 120, MAX_ZILE = 90, CUT = 160;
+  // reluarea greșelilor, spațiat: după o reușită revii peste 1 zi, apoi peste 3 zile; a treia reușită = stăpânită
+  const INTERVALE = [1, 3], ZI = 864e5;
+  const startZi = ms => { const x = new Date(ms); x.setHours(0, 0, 0, 0); return x.getTime(); };
 
   const azi = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -64,7 +67,7 @@
       const i = d.g.findIndex(x => x.k === k);
       if (!ok) {
         const g = i >= 0 ? d.g.splice(i, 1)[0] : { k, q, c: '', a: '', s, n: 0 };
-        g.n++; g.t = now.getTime(); g.r = false; g.s = s; g.q = q;
+        g.n++; g.t = now.getTime(); g.r = false; g.s = s; g.q = q; g.b = 0; g.d = now.getTime(); g.m = false; // greșită din nou: de reluat imediat
         if (ev.c != null) g.c = taie(ev.c); if (ev.a != null) g.a = taie(ev.a);
         d.g.unshift(g); if (d.g.length > MAX_GRESELI) d.g.length = MAX_GRESELI;
       } else if (i >= 0) d.g[i].r = true; // răspunsă corect după greșeală: nu mai e „de reluat”
@@ -93,7 +96,9 @@
       peZile: zk.slice(-7).reverse().map(k => ({ zi: k, n: d.z[k][0], ok: d.z[k][1] })),
       e: d.e, n: d.n, ok: d.ok, gresite: d.n - d.ok, pct: proc(d.ok, d.n), azi: zile(1), sapt: zile(7), sectiuni,
       deReluat: d.g.slice().sort((a, b) => b.n - a.n || b.t - a.t),
-      toateGresite: d.g.length, greseliAzi: dela(1), greseliSapt: dela(7),
+      toateGresite: d.g.length, stapanite: d.g.filter(x => x.m).length,
+      scadente: d.g.filter(x => !x.m && (x.d || 0) <= now.getTime()).sort((a, b) => b.n - a.n || (b.t || 0) - (a.t || 0)),
+      urmatoarea: d.g.filter(x => !x.m && (x.d || 0) > now.getTime()).map(x => x.d).sort((a, b) => a - b)[0] || null, greseliAzi: dela(1), greseliSapt: dela(7),
     };
   }
   function aplicatii() {
@@ -107,7 +112,35 @@
   }
   function sterge(app) { try { depozit().removeItem(PREFIX + app); } catch (e) { /* nimic */ } }
 
-  const API = { v: 1, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
+  // o reluare: „știam” sau „nu știam” pentru o greșeală; nu schimbă cifrele de răspunsuri, doar programul reluărilor
+  function reluare(app, k, stiut, now = new Date()) {
+    const d = citeste(app), g = d.g.find(x => x.k === k); if (!g) return null;
+    if (stiut) { g.b = (g.b || 0) + 1; g.r = true; if (g.b > INTERVALE.length) { g.m = true; g.d = 0; } else g.d = startZi(now.getTime()) + INTERVALE[g.b - 1] * ZI; }
+    else { g.b = 0; g.r = false; g.m = false; g.d = startZi(now.getTime()) + ZI; }
+    scrie(app, d); return g;
+  }
+
+  // ---------- salvarea progresului într-un fișier și încărcarea lui (alt telefon, alt browser) ----------
+  // Doar chei cunoscute ale aplicațiilor (progres, puncte, statistici, profiluri); niciodată date de cont sau altceva din browser.
+  // Nu cuprinde aplicațiile cu cont sau bază de date proprie (citim-impreuna: contul; germana: baza din browser).
+  const PERMIS = /^(stat:.+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|(prof|st|xp)_.+)$/;
+  function exportaProgres(now = new Date()) {
+    const ls = depozit(), chei = {};
+    if (ls) for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && PERMIS.test(k)) { const v = ls.getItem(k); if (v != null) chei[k] = v; } }
+    return { v: 1, de: 'talantul', la: now.toISOString(), chei };
+  }
+  function importaProgres(o) {
+    if (!o || o.de !== 'talantul' || o.v !== 1 || !o.chei || typeof o.chei !== 'object') return { ok: false, eroare: 'Fișierul nu este un progres salvat din aplicațiile Talantul.' };
+    const ls = depozit(); if (!ls) return { ok: false, eroare: 'Browserul nu permite salvarea datelor.' };
+    const bune = Object.keys(o.chei).filter(k => PERMIS.test(k) && typeof o.chei[k] === 'string' && o.chei[k].length < 2e6 && (() => { try { JSON.parse(o.chei[k]); return true; } catch (e) { return false; } })());
+    if (!bune.length) return { ok: false, eroare: 'Fișierul nu conține progres de importat.' };
+    const vechi = bune.map(k => [k, ls.getItem(k)]);
+    try { bune.forEach(k => ls.setItem(k, o.chei[k])); }
+    catch (e) { try { vechi.forEach(([k, v]) => (v == null ? ls.removeItem(k) : ls.setItem(k, v))); } catch (e2) { /* nimic */ } return { ok: false, eroare: 'Nu am putut salva (spațiu plin sau stocare blocată). Nimic nu s-a schimbat.' }; }
+    return { ok: true, n: bune.length };
+  }
+
+  const API = { v: 1, reluare, exportaProgres, importaProgres, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
   if (typeof document === 'undefined') { // în node: doar logica, pentru teste
     API.raspunde = () => null; API.deschide = () => {}; API.start = () => {}; API.are = () => false;
     if (typeof module !== 'undefined') module.exports = API;
@@ -168,7 +201,7 @@
         const pe = perioade(r); if (pe) parti.push(h('p', {}, pe));
         if (r.prima) parti.push(h('p', {}, 'Numărate de la ' + dataRo(r.prima) + (r.completa ? '' : ' (zilele mai vechi nu se mai păstrează, dar totalul le include)') + '.'));
         if (r.peZile.length > 1) parti.push(h('p', {}, 'Pe zile: ' + r.peZile.map(z => dataRo(z.zi).replace(/ \d{4}$/, '') + ' ' + z.n + ' (' + z.ok + ' corecte)').join(' · ') + '.'));
-        parti.push(h('p', { class: 'helper-kind' }, '📱 Datele sunt de pe acest dispozitiv: le citesc din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului, nu apar.'));
+        parti.push(h('p', { class: 'helper-kind' }, '📱 Datele sunt de pe acest dispozitiv: le citesc din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Salvează progresul”, mai jos.'));
       }
       if (doarGreseli) {
         const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, z.q + (z.c ? ' → ' + z.c : '') + (z.n > 1 ? ' (de ' + z.n + ' ori)' : '')))) : h('p', {}, 'Nicio greșeală. Bravo!'));
@@ -204,9 +237,18 @@
 .st-jos{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
 .st-jos button{border:2px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer}
 .st-gol{padding:18px 4px;text-align:center;opacity:.85}
-@media print{.st-fond{position:static;background:none}.st-x,.st-jos,.st-tab{display:none}}`;
+.st-reia{display:block;width:100%;margin:8px 0 4px;border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:800;cursor:pointer;background:var(--accent,var(--pri,#2f6fd6));color:#fff}
+.st-mut{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.st-mut button{border:2px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer}
+.st-mut small{flex-basis:100%;opacity:.8}
+.st-card{background:rgba(127,127,127,.12);border-radius:14px;padding:12px 14px;margin:8px 0}
+.st-card b{display:block;font-size:1.05rem;margin-bottom:4px}
+.st-acti{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.st-acti button{flex:1;min-width:120px;border:2px solid var(--accent,var(--pri,#2f6fd6));background:transparent;color:var(--accent,var(--pri,#2f6fd6));border-radius:12px;padding:9px 12px;font:inherit;font-weight:800;cursor:pointer}
+.st-acti button.pl{background:var(--accent,var(--pri,#2f6fd6));color:#fff}
+@media print{.st-fond{position:static;background:none}.st-x,.st-jos,.st-tab,.st-reia,.st-mut,.st-acti{display:none}}`;
 
-  function ecran(f, app, h, redeseneaza, perioada, setP) {
+  function ecran(f, app, h, redeseneaza, perioada, setP, pornesteReluare) {
     const r = rezumat(app);
     const corp = [];
     if (!r.n) { corp.push(h('div', { class: 'st-gol' }, 'Încă nu ai răspuns la nimic în această aplicație. Fă un exercițiu sau un test și revino.')); return corp; }
@@ -220,7 +262,7 @@
       corp.push(h('h3', {}, 'Pe zile'));
       r.peZile.forEach(z => corp.push(h('div', { class: 'st-rand' }, h('span', {}, dataRo(z.zi)), h('b', {}, z.ok + '/' + z.n + ' · ' + proc(z.ok, z.n) + '%'))));
     }
-    corp.push(h('p', { class: 'st-gol' }, '📱 Datele sunt de pe acest dispozitiv: sunt citite din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului, nu apar.'));
+    corp.push(h('p', { class: 'st-gol' }, '📱 Datele sunt de pe acest dispozitiv: sunt citite din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Salvează progresul”, mai jos.'));
     if (r.sectiuni.length) {
       corp.push(h('h3', {}, 'Pe secțiuni'));
       r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
@@ -229,11 +271,13 @@
     const P = { azi: ['Azi', r.greseliAzi, 'Nicio greșeală azi. Bravo!'], sapt: ['Ultimele 7 zile', r.greseliSapt, 'Nicio greșeală în ultimele 7 zile. Bravo!'], toate: ['De reluat', r.deReluat, 'Nicio greșeală de reluat. Bravo!'] };
     const per = P[perioada] ? perioada : 'toate', lg = P[per][1];
     corp.push(h('h3', {}, 'Greșeli'));
+    if (r.scadente.length) corp.push(h('button', { type: 'button', class: 'st-reia', onclick: pornesteReluare }, '🔁 Reia greșelile (' + Math.min(r.scadente.length, 20) + ')'));
+    else if (r.deReluat.length) corp.push(h('p', { class: 'st-gol' }, r.urmatoarea ? 'Nimic de reluat acum. Următoarea reluare: ' + new Date(r.urmatoarea).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : 'Toate greșelile sunt stăpânite 🎉'));
     corp.push(h('div', { class: 'st-tab' }, ...Object.keys(P).map(k => h('button', { type: 'button', 'aria-pressed': String(k === per), onclick: () => { setP(k); redeseneaza(); } }, P[k][0] + ' (' + P[k][1].length + ')'))));
     if (!lg.length) corp.push(h('div', { class: 'st-gol' }, P[per][2]));
     lg.slice(0, 30).forEach(g => corp.push(h('div', { class: 'st-gr' }, h('b', {}, g.q),
       g.a ? h('small', {}, 'Ai răspuns: ' + g.a) : null, g.c ? h('small', {}, 'Corect: ' + g.c) : null,
-      h('small', {}, g.s + (g.n > 1 ? ' · greșită de ' + g.n + ' ori' : '') + (g.r ? ' · corectată între timp' : '')))));
+      h('small', {}, g.s + (g.n > 1 ? ' · greșită de ' + g.n + ' ori' : '') + (g.m ? ' · stăpânită ✔' : g.r ? ' · corectată între timp' : '')))));
     return corp;
   }
   function deschide(o) {
@@ -248,14 +292,62 @@
     // Escape închide doar statisticile: robotul (care ascultă tot pe document) vede defaultPrevented și rămâne cum e
     const tasta = e => { if (e.key === 'Escape') { e.preventDefault(); inchide(); } };
     inchideAcum = inchide;
-    const corp = h('div', { class: 'st-corp' }); let perioada = 'azi';
+    const corp = h('div', { class: 'st-corp' }); let perioada = 'azi', reia = null;
+    function pornesteReluare() {
+      const lista = rezumat(app).scadente.slice(0, 20).map(g => g.k);
+      if (lista.length) { reia = { app, lista, i: 0, stiute: 0, nu: 0, arata: false }; deseneaza(); }
+    }
+    // ecranul de reluare: întrebarea, „arată răspunsul”, apoi „știam / nu știam”
+    function sesiune() {
+      const iesire = h('button', { type: 'button', onclick: () => { reia = null; deseneaza(); } }, reia.i >= reia.lista.length ? '← Înapoi la statistici' : 'Ieși din reluare');
+      if (reia.i >= reia.lista.length) {
+        return [h('h3', {}, 'Reluare încheiată'), h('div', { class: 'st-card' }, h('b', {}, reia.stiute + ' știute, ' + reia.nu + ' de mai repetat'),
+          h('small', {}, reia.nu ? 'Cele nestiute revin mâine; cele știute, peste 1 sau 3 zile.' : 'Bravo! Cele știute revin peste 1 sau 3 zile, ca să rămână în minte.')), h('div', { class: 'st-acti' }, iesire)];
+      }
+      const g = citeste(reia.app).g.find(x => x.k === reia.lista[reia.i]);
+      if (!g) { reia.i++; return sesiune(); }
+      const urm = stiut => () => { reluare(reia.app, g.k, stiut); if (stiut) reia.stiute++; else reia.nu++; reia.i++; reia.arata = false; deseneaza(); };
+      return [h('p', { class: 'helper-kind' }, 'Reluare · ' + (reia.i + 1) + ' din ' + reia.lista.length),
+        h('div', { class: 'st-card' }, h('b', {}, g.q), h('small', {}, g.s || ''),
+          reia.arata ? h('p', {}, g.c ? 'Corect: ' + g.c : 'Răspunsul îl găsești în aplicație, la această întrebare.') : null,
+          reia.arata && g.a ? h('small', {}, 'Data trecută ai răspuns: ' + g.a) : null),
+        h('div', { class: 'st-acti' }, ...(reia.arata
+          ? [h('button', { type: 'button', class: 'pl', onclick: urm(true) }, '✅ Știam'), h('button', { type: 'button', onclick: urm(false) }, '❌ Nu știam')]
+          : [h('button', { type: 'button', class: 'pl', onclick: () => { reia.arata = true; deseneaza(); } }, '👀 Arată răspunsul')]), iesire)];
+    }
+    function descarca() {
+      const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(exportaProgres())], { type: 'application/json' })), download: 'progres-talantul-' + azi(new Date()) + '.json' });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function incarca() {
+      const inp = h('input', { type: 'file', accept: '.json,application/json' });
+      inp.onchange = () => {
+        const fis = inp.files && inp.files[0]; if (!fis) return;
+        const cit = new FileReader();
+        cit.onload = () => {
+          let o = null; try { o = JSON.parse(String(cit.result)); } catch (e) { /* mesaj mai jos */ }
+          const n = o && o.chei && typeof o.chei === 'object' ? Object.keys(o.chei).length : 0;
+          if (!o || o.de !== 'talantul') { alert('Fișierul nu este un progres salvat din aplicațiile Talantul.'); return; }
+          const cand = o.la ? new Date(o.la).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' }) : 'o dată necunoscută';
+          if (!confirm('Încarci progresul salvat la ' + cand + ' (' + n + ' elemente)? Va înlocui progresul de pe acest dispozitiv și nu se poate anula.')) return;
+          const rez = importaProgres(o);
+          if (!rez.ok) { alert(rez.eroare); return; }
+          alert('Progresul a fost încărcat. Pagina se reîncarcă.'); location.reload();
+        };
+        cit.readAsText(fis);
+      };
+      inp.click();
+    }
     function deseneaza() {
       const lista = aplicatii();
       const taburi = lista.length > 1 && !(o.app || curent) ? h('div', { class: 'st-tab' }, ...lista.map(x => h('button', { type: 'button', 'aria-pressed': String(x.app === app), onclick: () => { app = x.app; deseneaza(); } }, x.e))) : null;
       const r = rezumat(app);
-      corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza, perioada, k => { perioada = k; }),
+      const mut = h('div', { class: 'st-mut' }, h('button', { type: 'button', onclick: descarca }, '⬇ Salvează progresul'), h('button', { type: 'button', onclick: incarca }, '⬆ Încarcă progres'),
+        h('small', {}, 'Fișierul se păstrează la tine; îl poți încărca pe alt telefon sau browser. Nu cuprinde contul din „Citim împreună” și nici baza aplicației de germană.'));
+      if (reia) { corp.replaceChildren(...sesiune()); return; }
+      corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza, perioada, k => { perioada = k; }, pornesteReluare),
         r.n ? h('div', { class: 'st-jos' }, h('button', { type: 'button', onclick: () => window.print() }, '🖨️ Tipărește'),
-          h('button', { type: 'button', onclick: () => { if (confirm('Ștergi statisticile pentru ' + (r.e || app) + '? Nu se poate anula.')) { sterge(app); if (!(o.app || curent)) { const ramase = aplicatii(); app = ramase[0] ? ramase[0].app : app; } deseneaza(); } } }, 'Șterge statisticile')) : null].filter(Boolean));
+          h('button', { type: 'button', onclick: () => { if (confirm('Ștergi statisticile pentru ' + (r.e || app) + '? Nu se poate anula.')) { sterge(app); if (!(o.app || curent)) { const ramase = aplicatii(); app = ramase[0] ? ramase[0].app : app; } deseneaza(); } } }, 'Șterge statisticile')) : null, mut].filter(Boolean));
     }
     fer.append(h('div', { class: 'st-cap' }, h('h2', {}, '📊 Statisticile tale'), h('button', { type: 'button', class: 'st-x', 'aria-label': 'Închide', onclick: inchide }, '✕')), corp);
     fond.append(fer); fond.addEventListener('click', e => { if (e.target === fond) inchide(); });

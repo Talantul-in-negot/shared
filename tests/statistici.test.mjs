@@ -272,3 +272,94 @@ test('lecțiile pornesc și cu stocare coruptă sau blocată', () => {
   const blocata = ruleaza(w => { Object.defineProperty(w, 'localStorage', { get() { throw new w.DOMException('blocat', 'SecurityError'); } }); });
   assert.ok(blocata.document.getElementById('app').children.length > 0);
 });
+
+// ---------- reluarea greșelilor (repetare spațiată) ----------
+test('o greșeală e de reluat imediat; după reușite revine peste 1 și 3 zile, apoi e stăpânită', () => {
+  curat();
+  S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Infinitivul', c: 'a merge' }, ziua(10));
+  assert.equal(S.rezumat('ro', ziua(10)).scadente.length, 1);
+  S.reluare('ro', 'infinitivul', true, ziua(10));                       // prima reușită: peste 1 zi
+  assert.equal(S.rezumat('ro', ziua(10)).scadente.length, 0);
+  assert.equal(S.rezumat('ro', ziua(11)).scadente.length, 1);
+  S.reluare('ro', 'infinitivul', true, ziua(11));                       // a doua: peste 3 zile
+  assert.equal(S.rezumat('ro', ziua(13)).scadente.length, 0);
+  assert.equal(S.rezumat('ro', ziua(14)).scadente.length, 1);
+  S.reluare('ro', 'infinitivul', true, ziua(14));                       // a treia: stăpânită
+  const r = S.rezumat('ro', ziua(30));
+  assert.equal(r.scadente.length, 0); assert.equal(r.stapanite, 1); assert.equal(r.deReluat.length, 1); // rămâne în istoric
+});
+
+test('„nu știam” o readuce mâine; o nouă greșeală în aplicație o face din nou scadentă', () => {
+  curat();
+  S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(10));
+  S.reluare('ro', 'q', true, ziua(10)); S.reluare('ro', 'q', false, ziua(11));
+  assert.equal(S.rezumat('ro', ziua(11)).scadente.length, 0);
+  assert.equal(S.rezumat('ro', ziua(12)).scadente.length, 1);
+  S.reluare('ro', 'q', true, ziua(12));
+  S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(12));
+  assert.equal(S.rezumat('ro', ziua(12)).scadente.length, 1);
+  assert.equal(S.reluare('ro', 'inexistenta', true), null);
+});
+
+test('reluarea nu schimbă cifrele de răspunsuri', () => {
+  curat();
+  S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(10));
+  const inainte = S.rezumat('ro', ziua(10));
+  S.reluare('ro', 'q', true, ziua(10));
+  const dupa = S.rezumat('ro', ziua(10));
+  assert.equal(dupa.n, inainte.n); assert.equal(dupa.ok, inainte.ok);
+});
+
+test('ecranul de reluare: arată răspunsul, apoi „știam / nu știam”, apoi încheie', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română', sectiune: q => q.key });
+  raspuns(w, { q: 'Alege verbul', key: 'Verb' }, false, 'a merge', 'a mere');
+  raspuns(w, { q: 'Alege nume', key: 'Nume' }, false, 'masă', 'masa');
+  w.Statistici.deschide({ app: 'ro' });
+  const btn = t => [...w.document.querySelectorAll('.st-fond button')].find(b => b.textContent.includes(t));
+  assert.match(btn('Reia greșelile').textContent, /\(2\)/);
+  btn('Reia greșelile').click();
+  let text = w.document.querySelector('.st-fond').textContent;
+  assert.match(text, /Reluare · 1 din 2/); assert.doesNotMatch(text, /Corect:/);   // răspunsul se vede doar după „Arată”
+  btn('Arată răspunsul').click();
+  assert.match(w.document.querySelector('.st-fond').textContent, /Corect: /);
+  btn('Știam').click();
+  assert.match(w.document.querySelector('.st-fond').textContent, /Reluare · 2 din 2/);
+  btn('Arată răspunsul').click(); btn('Nu știam').click();
+  text = w.document.querySelector('.st-fond').textContent;
+  assert.match(text, /Reluare încheiată/); assert.match(text, /1 știute, 1 de mai repetat/);
+  btn('Înapoi la statistici').click();
+  assert.match(w.document.querySelector('.st-fond').textContent, /Nimic de reluat acum/);
+});
+
+// ---------- export / import progres ----------
+test('exportul ia doar chei cunoscute, nu și date de cont; importul le pune înapoi', () => {
+  curat();
+  mem['stat:ro'] = JSON.stringify({ n: 3, ok: 2 }); mem['verbul-xp'] = '{"xp":40}'; mem['mat6-v1'] = '{"studied":{}}';
+  mem['sb-token'] = '"secret"'; mem['ci_pending_events'] = '[]'; mem['theme'] = '"dark"';
+  const o = S.exportaProgres(ziua(10));
+  assert.deepEqual(Object.keys(o.chei).sort(), ['mat6-v1', 'stat:ro', 'verbul-xp']);
+  curat();
+  const rez = S.importaProgres(JSON.parse(JSON.stringify(o)));
+  assert.equal(rez.ok, true); assert.equal(rez.n, 3);
+  assert.equal(mem['verbul-xp'], '{"xp":40}'); assert.equal(mem['sb-token'], undefined);
+});
+
+test('importul respinge fișierele greșite și ignoră cheile nepermise sau valorile stricate', () => {
+  curat();
+  assert.equal(S.importaProgres(null).ok, false);
+  assert.equal(S.importaProgres({ de: 'altceva', v: 1, chei: {} }).ok, false);
+  assert.equal(S.importaProgres({ de: 'talantul', v: 2, chei: {} }).ok, false);
+  const rez = S.importaProgres({ de: 'talantul', v: 1, chei: { 'sb-token': '"x"', 'ci_pending_events': '[]', '__proto__': '{}', 'verbul-xp': 'nu e json', 'rom6-xp': '{"xp":1}', 'stat:ro': 5 } });
+  assert.equal(rez.ok, true); assert.equal(rez.n, 1);
+  assert.deepEqual(Object.keys(mem), ['rom6-xp']);
+  assert.equal(S.importaProgres({ de: 'talantul', v: 1, chei: { 'sb-token': '"x"' } }).ok, false);
+});
+
+test('ecranul oferă salvarea și încărcarea progresului, chiar fără statistici', () => {
+  const w = pagina();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română' });
+  w.Statistici.deschide({ app: 'ro' });
+  const text = w.document.querySelector('.st-fond').textContent;
+  assert.match(text, /Salvează progresul/); assert.match(text, /Încarcă progres/); assert.match(text, /Încă nu ai răspuns/);
+});
