@@ -2,6 +2,17 @@
 
 Cod comun pentru aplicațiile Talantul în negot, publicat la `https://talantul-in-negot.github.io/shared/`.
 
+## Regulă generală: `git pull` înainte de orice modificare
+
+Fiecare care folosește `shared` — om sau sesiune Claude — își face `git pull` în **depozitul aplicației în care lucrează** (și în `shared`, dacă îl atinge) **înainte** de a modifica ceva, și la fel înainte de a face commit sau push.
+
+De ce: aplicațiile încarcă fișierele comune prin parametri `?v=N` din `index.html` (și, la `citim-impreuna`, din `sw.js`). Când `shared` se schimbă, aceste numere cresc în toate aplicațiile. Un commit făcut dintr-o copie veche rescrie `index.html` cu numerele și scripturile vechi și strică în tăcere ce s-a publicat între timp: așa a pierdut `mate` statisticile și robotul comun (a rămas pe `v5`), deși `shared` era la zi.
+
+- Înainte de lucru: `git pull` (sau `git fetch` și `git status -sb`, ca să vezi dacă ești în urmă).
+- Înainte de commit: `git pull` din nou; în `index.html` și `sw.js` ține versiunile mai mari, nu pe ale tale.
+- Când rescrii `index.html` întreg dintr-un generator sau dintr-o copie, compară mai întâi cu `git diff`: etichetele `<script src=".../shared/...?v=N">` trebuie să rămână cele de pe `main`.
+- După push, verifică pe pagina publicată că `?v=` e cel așteptat.
+
 ## robotel.v2.js — asistentul (robotelul)
 
 Folosit de `ro`, `romana`, `matematica`, `engleza` și `citim-impreuna`. Aplicațiile React folosesc doar căutarea: `interviu` încarcă fișierul în `index.html` și apelează `window.Robotel.cauta` (fără fereastra și mascota comune). `germana` (PWA) îl încarcă abia când o căutare nu găsește nimic și folosește doar `Robotel.apropiate` („Voiai să spui…?” pentru greșeli de scriere); căutarea ei în dicționarul german rămâne a ei, iar `runtimeCaching` din `vite.config.ts` îl ține pentru offline. În Node, `require('./robotel.v2.js')` dă același obiect, pentru teste: `node --test tests/cautare.test.js`.
