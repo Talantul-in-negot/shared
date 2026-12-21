@@ -363,3 +363,16 @@ test('ecranul oferă salvarea și încărcarea progresului, chiar fără statist
   const text = w.document.querySelector('.st-fond').textContent;
   assert.match(text, /Salvează progresul/); assert.match(text, /Încarcă progres/); assert.match(text, /Încă nu ai răspuns/);
 });
+
+test('cuvântul îngroșat din întrebare rămâne marcat în greșeli, cu aceeași cheie ca fără marcaj', () => {
+  const d = S._aplica({ n: 0, ok: 0, s: {}, z: {}, g: [] }, { ok: false, s: 'x', q: 'Ce timp are verbul îngroșat?<br>Ea <b>fugi</b> repede.' }, new Date());
+  assert.equal(d.g[0].q, 'Ce timp are verbul îngroșat? Ea **fugi** repede.');
+  assert.equal(d.g[0].k, S.norm('Ce timp are verbul îngroșat? Ea fugi repede.'));
+  assert.equal(S.taie('Cuvântul [[căuta{{se}}m]] și sufixul {{se}}'), 'Cuvântul **căutasem** și sufixul **se**');
+});
+
+test('un marcaj tăiat la jumătate nu rămâne ca steluțe în text', () => {
+  const t = S.taie('a '.repeat(77) + '<b>cuvânt foarte lung</b> final');
+  assert.ok(t.endsWith('…'));
+  assert.ok(!t.includes('*'), t);
+});

@@ -155,6 +155,7 @@
   .mascot{position:fixed;right:14px;bottom:calc(var(--navh,0px) + 10px);z-index:40;width:70px;height:78px;border:0;background:transparent;
     padding:0;cursor:pointer;display:grid;place-items:center;filter:drop-shadow(0 6px 6px rgba(20,40,80,.35))}
   .mascot svg{overflow:visible;animation:bot-float 3.2s ease-in-out infinite}
+  .mascot.bot3d{width:auto;height:auto}
   .mascot.bot3d svg{display:none}
   .mascot.bot3d canvas{display:block;filter:drop-shadow(0 6px 6px rgba(20,40,80,.35))}
   .helper-face canvas{display:block}
@@ -202,6 +203,7 @@
   .flash-found{animation:found 2s ease-out}
   @keyframes found{0%,30%{box-shadow:0 0 0 4px #ffd43b,0 0 20px 6px rgba(255,212,59,.7)}100%{box-shadow:none}}
   @media(prefers-reduced-motion:reduce){.mascot svg,.mascot .head,.mascot .eye,.mascot .tip,.mascot .shadow,.flash-found{animation:none!important}}
+  @media(min-width:900px) and (min-height:620px){.helper-pop{bottom:calc(var(--navh,0px) + 127px)}}
   @media(max-width:600px){.mascot{width:58px;height:64px}.helper-pop{right:6px;left:6px;width:auto;max-height:55vh}}`;
 
   const ROBOT = '<svg width="46" height="52" viewBox="0 0 64 72"><defs><radialGradient id="abBody" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#6fa8e6"/><stop offset=".55" stop-color="#2f6fb8"/><stop offset="1" stop-color="#173e70"/></radialGradient><radialGradient id="abFace" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6e2f0"/></radialGradient><radialGradient id="abTip" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff6c2"/><stop offset="1" stop-color="#f5b400"/></radialGradient><linearGradient id="abShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><ellipse class="shadow" cx="32" cy="68" rx="17" ry="3.2" fill="#173e70"/><g class="head"><line x1="32" y1="6" x2="32" y2="15" stroke="#2f6fb8" stroke-width="3" stroke-linecap="round"/><circle class="tip" cx="32" cy="6" r="4.2" fill="url(#abTip)"/><rect x="8" y="26" width="5" height="14" rx="2.5" fill="#173e70"/><rect x="51" y="26" width="5" height="14" rx="2.5" fill="#173e70"/><rect x="10" y="14" width="44" height="40" rx="15" fill="url(#abBody)"/><rect x="15" y="21" width="34" height="25" rx="10" fill="url(#abFace)"/><ellipse cx="25" cy="18.5" rx="11" ry="3" fill="url(#abShine)"/><g class="eye"><ellipse cx="25" cy="32" rx="3.4" ry="4.2" fill="#173e70"/><circle cx="26.2" cy="30.6" r="1.2" fill="#fff"/></g><g class="eye"><ellipse cx="39" cy="32" rx="3.4" ry="4.2" fill="#173e70"/><circle cx="40.2" cy="30.6" r="1.2" fill="#fff"/></g><circle class="cheek" cx="20" cy="38" r="2.3" fill="#f7a1a1" opacity=".7"/><circle class="cheek" cx="44" cy="38" r="2.3" fill="#f7a1a1" opacity=".7"/><path class="mouth m-ok" d="M27 39.5 q5 3.5 10 0" stroke="#173e70" stroke-width="2" fill="none" stroke-linecap="round"/><path class="mouth m-happy" d="M26 38.5 q6 6 12 0 z" fill="#173e70"/><path class="mouth m-worry" d="M27 41.5 q5 -3 10 0" stroke="#173e70" stroke-width="2" fill="none" stroke-linecap="round"/></g><rect x="22" y="55" width="20" height="8" rx="4" fill="url(#abBody)"/></svg>';
@@ -633,6 +635,8 @@
       if (!big) return;
       mascot.replaceChildren(big.el); mascot.classList.add(cfg.clasa3D);
       if (small) face.replaceChildren(small.el);
+      // la rotirea ecranului sau la îngustarea ferestrei, desenul ia mărimea potrivită, ca să nu acopere meniul de jos
+      addEventListener('resize', () => { const W = innerWidth >= 900 ? m.mare : m.mic; big.el.style.width = W + 'px'; big.el.style.height = Math.round(W * 1.11) + 'px'; }, { passive: true });
       // mouse, deget sau stylus: robotul se uită după punctul atins (pe telefon, cât timp degetul e pe ecran și la fiecare atingere)
       const urmareste = e => { mx = e.clientX; my = e.clientY; if (clock() < lockT) return; BOTS.forEach(x => aim(x, mx, my)); };
       addEventListener('pointermove', urmareste, { passive: true });

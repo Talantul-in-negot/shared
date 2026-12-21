@@ -29,7 +29,18 @@
 
   const azi = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const taie = (s, n = CUT) => { s = String(s == null ? '' : s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  // cuvintele scoase în evidență (<b>, <u>, [[…]], {{…}}) rămân marcate cu **…**: altfel „verbul îngroșat” nu mai are sens
+  const evid = s => s.replace(/<(b|strong|u|mark)\b[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
+    .replace(/\[\[([\s\S]*?)\]\]/g, (m, x) => '**' + x.replace(/\{\{|\}\}/g, '') + '**').replace(/\{\{([\s\S]*?)\}\}/g, '**$1**');
+  const taie = (s, n = CUT) => {
+    s = evid(String(s == null ? '' : s)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (s.length <= n) return s;
+    s = s.slice(0, n - 1).replace(/\*$/, '');
+    if (s.split('**').length % 2 === 0) { const i = s.lastIndexOf('**'); s = s.slice(0, i) + s.slice(i + 2); } // marcaj tăiat la jumătate
+    return s + '…';
+  };
+  // textul salvat, gata de pus în pagină: porțiunile **marcate** devin evidențiate
+  const marcat = (h, s) => String(s).split(/\*\*(.+?)\*\*/).map((p, i) => i % 2 ? h('mark', { style: 'background:#ffe680;color:#1f2a5a;border-radius:4px;padding:0 3px' }, p) : p);
   // „1 întrebare”, „5 întrebări”, „21 de întrebări”
   const plural = (n, sg, pl) => n === 1 ? '1 ' + sg : n === 0 || (n % 100 > 0 && n % 100 < 20) ? n + ' ' + pl : n + ' de ' + pl;
   const proc = (ok, n) => n ? Math.round(100 * ok / n) : 0;
@@ -204,7 +215,7 @@
         parti.push(h('p', { class: 'helper-kind' }, '📱 Datele sunt de pe acest dispozitiv: le citesc din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Salvează progresul”, mai jos.'));
       }
       if (doarGreseli) {
-        const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, z.q + (z.c ? ' → ' + z.c : '') + (z.n > 1 ? ' (de ' + z.n + ' ori)' : '')))) : h('p', {}, 'Nicio greșeală. Bravo!'));
+        const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, ...marcat(h, z.q), ...(z.c ? [' → ', ...marcat(h, z.c)] : []), z.n > 1 ? ' (de ' + z.n + ' ori)' : null))) : h('p', {}, 'Nicio greșeală. Bravo!'));
         lista2('Greșeli azi', r.greseliAzi); lista2('Greșeli în ultimele 7 zile', r.greseliSapt);
       }
       if (doarGreseli) parti.push(deschide(x.app));
@@ -275,8 +286,8 @@
     else if (r.deReluat.length) corp.push(h('p', { class: 'st-gol' }, r.urmatoarea ? 'Nimic de reluat acum. Următoarea reluare: ' + new Date(r.urmatoarea).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : 'Toate greșelile sunt stăpânite 🎉'));
     corp.push(h('div', { class: 'st-tab' }, ...Object.keys(P).map(k => h('button', { type: 'button', 'aria-pressed': String(k === per), onclick: () => { setP(k); redeseneaza(); } }, P[k][0] + ' (' + P[k][1].length + ')'))));
     if (!lg.length) corp.push(h('div', { class: 'st-gol' }, P[per][2]));
-    lg.slice(0, 30).forEach(g => corp.push(h('div', { class: 'st-gr' }, h('b', {}, g.q),
-      g.a ? h('small', {}, 'Ai răspuns: ' + g.a) : null, g.c ? h('small', {}, 'Corect: ' + g.c) : null,
+    lg.slice(0, 30).forEach(g => corp.push(h('div', { class: 'st-gr' }, h('b', {}, ...marcat(h, g.q)),
+      g.a ? h('small', {}, 'Ai răspuns: ', ...marcat(h, g.a)) : null, g.c ? h('small', {}, 'Corect: ', ...marcat(h, g.c)) : null,
       h('small', {}, g.s + (g.n > 1 ? ' · greșită de ' + g.n + ' ori' : '') + (g.m ? ' · stăpânită ✔' : g.r ? ' · corectată între timp' : '')))));
     return corp;
   }
@@ -308,9 +319,9 @@
       if (!g) { reia.i++; return sesiune(); }
       const urm = stiut => () => { reluare(reia.app, g.k, stiut); if (stiut) reia.stiute++; else reia.nu++; reia.i++; reia.arata = false; deseneaza(); };
       return [h('p', { class: 'helper-kind' }, 'Reluare · ' + (reia.i + 1) + ' din ' + reia.lista.length),
-        h('div', { class: 'st-card' }, h('b', {}, g.q), h('small', {}, g.s || ''),
-          reia.arata ? h('p', {}, g.c ? 'Corect: ' + g.c : 'Răspunsul îl găsești în aplicație, la această întrebare.') : null,
-          reia.arata && g.a ? h('small', {}, 'Data trecută ai răspuns: ' + g.a) : null),
+        h('div', { class: 'st-card' }, h('b', {}, ...marcat(h, g.q)), h('small', {}, g.s || ''),
+          reia.arata ? h('p', {}, ...(g.c ? ['Corect: ', ...marcat(h, g.c)] : ['Răspunsul îl găsești în aplicație, la această întrebare.'])) : null,
+          reia.arata && g.a ? h('small', {}, 'Data trecută ai răspuns: ', ...marcat(h, g.a)) : null),
         h('div', { class: 'st-acti' }, ...(reia.arata
           ? [h('button', { type: 'button', class: 'pl', onclick: urm(true) }, '✅ Știam'), h('button', { type: 'button', onclick: urm(false) }, '❌ Nu știam')]
           : [h('button', { type: 'button', class: 'pl', onclick: () => { reia.arata = true; deseneaza(); } }, '👀 Arată răspunsul')]), iesire)];
