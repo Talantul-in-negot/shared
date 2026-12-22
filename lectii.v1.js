@@ -308,7 +308,10 @@
         return;
       }
       const i = order[pos], c = cards[i];
-      const f = h('div', { class: 'flash', onclick: () => f.classList.toggle('flip') }, h('div', { class: 'in' }, h('div', { class: 'f' }, rich(c.front)), h('div', { class: 'b' }, rich(c.back))));
+      const fata = h('div', { class: 'f' }, rich(c.front)), spate = h('div', { class: 'b', 'aria-hidden': 'true' }, rich(c.back));
+      const intoarce = () => { const peSpate = f.classList.toggle('flip'); fata.setAttribute('aria-hidden', peSpate); spate.setAttribute('aria-hidden', !peSpate); };
+      const f = h('div', { class: 'flash', tabindex: '0', role: 'button', onclick: intoarce,
+        onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); intoarce(); } } }, h('div', { class: 'in' }, fata, spate));
       area.replaceChildren(
         h('div', { class: 'prog' }, h('i', { style: `width:${100 * pos / order.length}%` })),
         h('div', { class: 'muted' }, `Card ${pos + 1} din ${order.length} · apasă pe card pentru a vedea răspunsul`), f,
@@ -361,12 +364,12 @@
         onDone && onDone({ pct, right, total });
         window.FUN && FUN.result(pct);
         const weak = weakNotions(items);
-        box.replaceChildren(h('div', { class: 'big' }, pct + '%'), h('p', {}, `${right} din ${total} corecte.`),
+        box.replaceChildren(...[h('div', { class: 'big' }, pct + '%'), h('p', {}, `${right} din ${total} corecte.`),
           weak.length > 0 && h('div', { class: 'fb bad' }, h('b', {}, 'Noțiuni de repetat: '), weak.map(w => h('a', { href: `#/l/${w.l.id}/theory`, style: 'margin-right:10px' }, plain(w.term)))),
           weak.length === 0 && missed.length === 0 && !items.some(q => q.gen) && h('div', { class: 'fb ok' }, '✓ Teste trecute. Intră în „Teorie" și apasă „Declar că am înțeles" la noțiunile pe care le-ai înțeles cu adevărat.'),
           h('div', { class: 'row' },
             missed.length > 0 && h('button', { class: 'btn', onclick: () => { box.remove(); runQuiz(body, shuffle(missed), null); } }, `Reia greșelile (${missed.length})`),
-            h('button', { class: 'btn ghost', onclick: () => { box.remove(); runQuiz(body, shuffle(items), onDone); } }, 'Reia tot')));
+            h('button', { class: 'btn ghost', onclick: () => { box.remove(); runQuiz(body, shuffle(items), onDone); } }, 'Reia tot'))].filter(Boolean));
       },
     })));
   }
@@ -518,7 +521,7 @@
     body.append(h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: () => start(pool) }, '🎲 15 întrebări aleatorii'),
       h('button', { class: 'btn ghost', disabled: !wrong.length, onclick: () => start(wrong) }, `🔁 Doar greșelile mele (${wrong.length})`),
-      h('button', { class: 'btn ghost', disabled: !Object.keys(S.studied).length, onclick: () => start(pool.filter(q => S.studied[q.lessonId])) }, '✓ Din lecțiile învățate'),
+      h('button', { class: 'btn ghost', disabled: !pool.some(q => S.studied[q.lessonId]), onclick: () => start(pool.filter(q => S.studied[q.lessonId])) }, '✓ Din lecțiile învățate'),
       h('button', { class: 'btn ghost', disabled: pool.length < 5, onclick: test }, '📝 Test cu notă (20 de întrebări)')));
   }
 

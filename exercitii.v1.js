@@ -103,7 +103,7 @@
       return v => { bs.forEach(b => b.disabled = true); const ok = v === q.answer; b0(v).classList.add(ok ? 'ok' : 'bad'); if (!ok) b0(q.answer).classList.add('ok'); };
     },
     fill(q, holder, c, alege, test, v0) {
-      const inp = c.h('input', { class: 'txt', placeholder: c.T.scrie, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+      const inp = c.h('input', { class: 'txt', placeholder: c.T.scrie, 'aria-label': c.T.scrie, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
       if (test) {
         if (v0 != null) inp.value = v0;
         inp.oninput = () => alege(inp.value.trim() ? inp.value : null);
@@ -147,7 +147,7 @@
   // o întrebare de exersare: textul, figura, variantele și locul pentru verificare; dupa(ok, v) la răspuns
   function intrebare(q, o, dupa) {
     const c = o && o.T ? o : context(o || {});
-    const fb = c.h('div'), holder = c.h('div');
+    const fb = c.h('div', { role: 'status' }), holder = c.h('div');
     let gata = false;
     const arata = (UI[q.type] || UI.mcq)(q, holder, c, v => {
       if (gata) return; gata = true;
@@ -218,7 +218,7 @@
       const r = { pct: Math.round(100 * right / items.length), right, total: items.length, nota: n, items, mod: 'test', missed: items.filter((q, k) => !oks[k]) };
       anunta('final', { right, total: r.total, pct: r.pct, nota: n, mod: 'test' });
       stil();
-      box.replaceChildren(
+      box.replaceChildren(...[
         c.h('h2', {}, 'Rezultat'),
         c.h('div', { class: 'big' }, `${right} / ${items.length} · nota ${n.toFixed(2)}`),
         c.h('p', {}, c.T.mesaj(n)),
@@ -228,7 +228,8 @@
           c.h('div', {}, c.rich(q.qM || q.q)),
           c.h('div', { class: oks[k] ? 'ex-da' : 'ex-nu' }, (oks[k] ? '✓ ' : '✗ ') + c.T.taRaspuns, c.rich(textRaspuns(q, ans[k], c.T))),
           !oks[k] && c.h('div', {}, c.T.corectul, c.h('b', {}, c.rich(solutie(q, c.T)))),
-          q.why && c.h('small', {}, c.rich(q.whyM || q.why))))));
+          q.why && c.h('small', {}, c.rich(q.whyM || q.why))))),
+      ].filter(Boolean));
       c.laFinal && c.laFinal(r, box);
       box.scrollIntoView && box.scrollIntoView({ block: 'start' });
     }
