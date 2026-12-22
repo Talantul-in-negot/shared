@@ -31,7 +31,7 @@ body{background:transparent;font-family:"Nunito","Trebuchet MS","Segoe UI",syste
 @keyframes twinkle{from{opacity:.45}to{opacity:1}}
 
 /* meniul de sus: colorat după decor */
-:root{--head1:#2b8a3e;--head2:#0b7285}
+:root{--head1:#25803a;--head2:#0b7285}
 :root[data-scene=ocean]{--head1:#1864ab;--head2:#0b7285}
 :root[data-scene=spatiu]{--head1:#3b2a86;--head2:#862e9c}
 :root[data-scene=savana]{--head1:#a94b00;--head2:#c92a2a}

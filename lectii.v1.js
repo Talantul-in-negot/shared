@@ -29,6 +29,7 @@
   const S = Object.assign({ studied: {}, best: {}, known: {}, wrong: {}, ok: {}, notions: {}, theme: '' }, citeste());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* fără stocare (sau plină): progresul rămâne doar în sesiune */ } };
   if (S.theme) document.documentElement.dataset.theme = S.theme;
+  document.getElementById('theme').setAttribute('aria-label', 'Schimbă tema: luminoasă sau întunecată');
   document.getElementById('theme').onclick = () => {
     S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = S.theme; save();
@@ -112,7 +113,15 @@
     } catch (e) { console.error(e); }
     home();
   }
-  window.addEventListener('hashchange', route);
+  // la schimbarea paginii, cititorul de ecran află unde a ajuns: titlul ferestrei și focusul trec pe titlul paginii
+  // (focusul rămâne pe loc dacă elevul scrie undeva, de exemplu în fereastra robotului)
+  const titluApp = document.title;
+  window.addEventListener('hashchange', () => {
+    route();
+    const h1 = app.querySelector('h1'), a = document.activeElement;
+    document.title = h1 && location.hash.length > 2 ? h1.textContent + ' · ' + titluApp : titluApp;
+    if (h1 && (!a || a === document.body || a.closest('.top'))) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+  });
 
   // ---------- pagini ----------
   function unitProgress(u) {
@@ -197,7 +206,7 @@
       h('span', { class: 'chip' }, l.section || ''), l.pages && h('span', { class: 'chip' }, l.pages),
       h('h1', {}, `Lecția ${l.number}. ${l.title}`),
       l.source && h('p', { class: 'muted' }, T.suport + l.source),
-      !empty && h('div', { class: 'tabs' }, tabs.map(([k, t]) => h('a', { href: `#/l/${id}/${k}`, class: k === tab ? 'on' : '' }, t))),
+      !empty && h('div', { class: 'tabs' }, tabs.map(([k, t]) => h('a', { href: `#/l/${id}/${k}`, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, t))),
       body, nav);
     if (empty) {
       const nxt = u.lessons.slice(idx + 1).find(x => (x.theory || []).length);
@@ -472,7 +481,7 @@
     const all = [];
     D.units.forEach(u => u.lessons.forEach(l => (l.theory || []).forEach(t => all.push({ t, l, u }))));
     const list = h('div');
-    const q = h('input', { class: 'search', placeholder: `Caută printre ${pl(all.length, 'noțiune', 'noțiuni')} (termen, definiție, lecție sau temă)…`, type: 'search' });
+    const q = h('input', { class: 'search', 'aria-label': 'Caută în glosar', placeholder: `Caută printre ${pl(all.length, 'noțiune', 'noțiuni')} (termen, definiție, lecție sau temă)…`, type: 'search' });
     const themes = themeList();
     const themesOf = l => themes.filter(t => t.lessons.includes(l.id));
     // „verbul" → „verb", „timpurile" → „timpuril…": taie terminațiile frecvente ca să se găsească și alte forme ale cuvântului

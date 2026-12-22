@@ -141,7 +141,7 @@
     function markNav() {
       const part = (location.hash.split('/')[1] || '');
       const section = ['topics', 'topic', 'print-topic'].includes(part) ? 'topics' : ['glossary', 'review', 'stats', ...(cfg.sectiuni || [])].includes(part) ? part : '';
-      document.querySelectorAll('.top nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + section));
+      document.querySelectorAll('.top nav a').forEach(a => { const on = a.getAttribute('href') === '#/' + section; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
     }
     addEventListener('hashchange', markNav);
     markNav();

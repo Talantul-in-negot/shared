@@ -119,12 +119,12 @@
     },
     match(q, holder, c, alege, test, v0) {
       const rights = c.shuffle(q.pairs.map(p => p[1]));
-      const sels = q.pairs.map(p => c.h('select', {}, c.h('option', { value: '' }, c.T.alege), rights.map(r => c.h('option', { value: r }, c.plain(r)))));
+      const sels = q.pairs.map(p => c.h('select', { 'aria-label': 'Perechea pentru: ' + c.plain(p[0]) }, c.h('option', { value: '' }, c.T.alege), rights.map(r => c.h('option', { value: r }, c.plain(r)))));
       q.pairs.forEach((p, k) => holder.append(c.h('div', { class: 'pairrow' }, c.h('b', {}, c.rich(q.leftM ? q.leftM[k] : p[0])), sels[k])));
       return selecturi(q, holder, c, alege, test, v0, sels, (s, k) => s.value === q.pairs[k][1]);
     },
     classify(q, holder, c, alege, test, v0) {
-      const sels = q.items.map(it => c.h('select', {}, c.h('option', { value: '' }, c.T.alege), q.categories.map((x, k) => c.h('option', { value: k }, c.plain(x)))));
+      const sels = q.items.map(it => c.h('select', { 'aria-label': 'Grupa pentru: ' + c.plain(it.t) }, c.h('option', { value: '' }, c.T.alege), q.categories.map((x, k) => c.h('option', { value: k }, c.plain(x)))));
       q.items.forEach((it, k) => holder.append(c.h('div', { class: 'pairrow' }, c.h('b', {}, c.rich(q.itemsM ? q.itemsM[k] : it.t)), sels[k])));
       return selecturi(q, holder, c, alege, test, v0, sels, (s, k) => +s.value === q.items[k].c);
     },
