@@ -75,7 +75,7 @@ API: `Robotel.open()`, `close()`, `toggle()`, `ask(q)`, `say(q, noduri)`, `react
 - O modificare în `robotel.v2.js` apare imediat în **toate** aplicațiile. După fiecare modificare, deschide fiecare aplicație și încearcă robotelul.
 - O schimbare care nu mai e compatibilă cu aplicațiile existente merge într-un fișier nou (`robotel.v3.js`); aplicațiile trec pe rând.
 - `robotel.v1.js` e versiunea veche, nu mai e folosită; rămâne doar ca să nu strice pagini salvate în cache.
-- `germana` și `interviu` sunt aplicații React, cu asistentul lor; nu folosesc acest fișier.
+- `germana` și `interviu` sunt aplicații React, dar folosesc același motor: îl încarcă din `index.html` și îl pornesc din `src/lib/robotelInit`.
 
 ### „Voiai să întrebi…?”
 
