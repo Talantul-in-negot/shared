@@ -7,6 +7,10 @@
  *   <script src="https://talantul-in-negot.github.io/shared/statistici.v1.js?v=1"></script>   (înaintea robotelului)
  *   Statistici.start({ app: 'ro', eticheta: 'Română', sectiune: q => q.key })
  *     - ascultă evenimentul 'exercitii:raspuns' al playerului comun (shared/exercitii.v1.js) și jurnalizează singur.
+ *     - opțional, pentru materii cu notație proprie (formule):
+ *         text: s => s      textul fără marcaje, așa cum se păstrează și se arată („{{1//2}}” → „1/2”)
+ *         cheie: q => '…'   ce deosebește două întrebări; implicit contează doar literele și cifrele,
+ *                           deci „(−2)³” și „2³” ar fi aceeași întrebare
  *   Statistici.log('interviu', { e: 'Interviu', s: 'Java', ok: false, q: 'text întrebare', c: 'răspuns corect', a: 'răspuns dat' })
  *     - pentru aplicațiile care nu folosesc playerul.
  *
@@ -73,9 +77,11 @@
     const a = d.s[s] || (d.s[s] = [0, 0]); a[0]++; if (ok) a[1]++;
     const z = azi(now), zz = d.z[z] || (d.z[z] = [0, 0]); zz[0]++; if (ok) zz[1]++;
     const zile = Object.keys(d.z).sort(); while (zile.length > MAX_ZILE) delete d.z[zile.shift()];
-    const q = taie(ev.q), k = norm(q).slice(0, 80);
+    const q = taie(ev.q), k0 = norm(q).slice(0, 80), k = ev.k ? String(ev.k).slice(0, 400) : k0;
     if (k) {
-      const i = d.g.findIndex(x => x.k === k);
+      let i = d.g.findIndex(x => x.k === k);
+      // greșeală păstrată înainte ca aplicația să dea chei proprii: aceeași întrebare și același răspuns corect
+      if (i < 0 && k !== k0) { i = d.g.findIndex(x => x.k === k0 && x.q === q && x.c === taie(ev.c)); if (i >= 0) d.g[i].k = k; }
       if (!ok) {
         const g = i >= 0 ? d.g.splice(i, 1)[0] : { k, q, c: '', a: '', s, n: 0 };
         g.n++; g.t = now.getTime(); g.r = false; g.s = s; g.q = q; g.b = 0; g.d = now.getTime(); g.m = false; // greșită din nou: de reluat imediat
@@ -163,10 +169,17 @@
   function start(cfg) {
     curent = cfg.app; eticheta = cfg.eticheta || cfg.app;
     if (cfg.player === false) return;
+    const text = x => { if (x == null || !cfg.text) return x; try { return cfg.text(String(x)); } catch (e) { return x; } };
+    if (cfg.text) { // greșelile păstrate înainte cu marcajele brute („**1//2**”) se curăță o dată
+      const d = citeste(curent); let schimbat = false;
+      d.g.forEach(g => ['q', 'c', 'a'].forEach(c => { const v = typeof g[c] === 'string' ? text(g[c].replace(/\*\*([^*]+\/\/[^*]+)\*\*/g, '{{$1}}')) : g[c]; if (v !== g[c]) { g[c] = v; schimbat = true; } }));
+      if (schimbat) scrie(curent, d);
+    }
     document.addEventListener('exercitii:raspuns', e => {
       const d = e.detail || {}, q = d.q || {};
       let s = null; try { s = cfg.sectiune ? cfg.sectiune(q) : (q.sectiune || q.sec || q.cat); } catch (x) { /* secțiunea rămâne „General” */ }
-      log(curent, { e: eticheta, s, ok: d.ok, q: q.qM || q.q, c: d.sol, a: d.dat });
+      let k = null; try { k = cfg.cheie ? cfg.cheie(q) : null; } catch (x) { /* rămâne cheia implicită */ }
+      log(curent, { e: eticheta, s, ok: d.ok, k, q: text(q.qM || q.q), c: text(d.sol), a: text(d.dat) });
     });
   }
   const are = app => { const a = app || curent; return aplicatii().some(x => x.app === a); };

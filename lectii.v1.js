@@ -538,7 +538,12 @@
         h('div', { class: 'card' }, h('b', {}, Object.keys(S.wrong).length), 'întrebări de reluat')),
       h('h2', {}, T.peGrupe),
       D.units.map(u => { const p = unitProgress(u); return h('div', { class: 'card', style: 'margin:8px 0' }, h('b', {}, `${T.abr}${u.unit.number}. ${u.unit.title}`), h('div', { class: 'muted' }, `${unitNotions(u).done}/${unitNotions(u).total} noțiuni înțelese · ${p.done}/${p.total} lecții învățate`), h('div', { class: 'bar' }, h('i', { style: `width:${unitNotions(u).total ? Math.round(100 * unitNotions(u).done / unitNotions(u).total) : 0}%` }))); }),
-      h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { if (confirm('Ștergi tot progresul?')) { try { localStorage.removeItem(KEY); } catch (e) { /* nimic de șters */ } location.reload(); } } }, 'Resetează progresul')));
+      h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => {
+        const alte = cfg.resetare || []; // celelalte chei ale materiei (puncte, statistici), dacă le dă
+        if (!confirm(alte.length ? 'Ștergi tot progresul: lecții, puncte, insigne și statistici? Nu se poate anula.' : 'Ștergi tot progresul?')) return;
+        try { [KEY, ...alte].forEach(k => localStorage.removeItem(k)); } catch (e) { /* nimic de șters */ }
+        location.reload();
+      } }, 'Resetează progresul')));
   }
 
   // ce primesc paginile proprii ale materiei (cfg.rute, cfg.butoaneAcasa)

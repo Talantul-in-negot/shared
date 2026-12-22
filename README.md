@@ -128,6 +128,8 @@ Lectii.start({
   acelasiRaspuns: (scris, corect, q) => bool,   // opțional: compararea răspunsurilor scrise (implicit: fără diacritice și majuscule)
   butoaneAcasa: ({ h }) => [noduri],     // opțional: butoanele principale de pe pagina de start
   rute: { practice: (id, { h, render, runQuiz }) => {…} },  // opțional: pagini proprii, la #/practice/…
+  statistici: { app, eticheta, text, cheie },  // opțional: jurnalul de răspunsuri (vezi începutul lui statistici.v1.js)
+  resetare: ['mat6-xp', 'stat:matematica'],  // opțional: ce mai șterge „Resetează progresul” pe lângă `cheie` (puncte, statistici)
   texte: { unit: 'Capitolul', abr: 'C', … },  // opțional: textele care diferă (vezi TEXTE în lectii.v1.js)
 });
 ```

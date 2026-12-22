@@ -255,6 +255,47 @@ test('Escape închide doar statisticile când sunt deschise, apoi robotul', () =
   esc(); assert.equal(w.document.querySelectorAll('.st-fond').length, 0);
 });
 
+// ---------- materii cu notație proprie: text și cheie ----------
+const formule = s => s.replace(/\{\{(.+?)\/\/(.+?)\}\}/g, '$1/$2');
+test('cu `text`, notația se păstrează citeț, iar greșelile vechi se curăță o dată', () => {
+  const w = pagina();
+  w.localStorage.setItem('stat:mat', JSON.stringify({ e: 'M', n: 1, ok: 0, s: {}, z: {}, g: [{ k: 'calculati 1 2', q: 'Calculați **1//2**', c: '**3//4**', a: '9', s: 'S', n: 1, t: 1 }] }));
+  w.Statistici.start({ app: 'mat', eticheta: 'M', text: formule, cheie: q => q.q });
+  const g = () => JSON.parse(w.localStorage.getItem('stat:mat')).g;
+  assert.deepEqual([g()[0].q, g()[0].c], ['Calculați 1/2', '3/4']);
+  raspuns(w, { q: 'Calculați {{1//2}}' }, false, '{{3//4}}', '8'); // aceeași greșeală veche, nu una nouă
+  assert.equal(g().length, 1); assert.equal(g()[0].n, 2); assert.equal(g()[0].k, 'Calculați {{1//2}}');
+  raspuns(w, { q: 'Cât e {{5//6}}?' }, false, '{{5//6}}', '1');
+  assert.deepEqual([g()[0].q, g()[0].c], ['Cât e 5/6?', '5/6']);
+});
+
+test('cu `cheie`, întrebările care diferă doar prin semne rămân separate; fără ea, ca înainte', () => {
+  for (const [cheie, asteptat] of [[q => q.q, [false, true]], [undefined, [true]]]) {
+    const w = pagina();
+    w.Statistici.start({ app: 'mat', eticheta: 'M', cheie });
+    raspuns(w, { q: '(−2)³ = ?' }, false, '−8', '8');
+    raspuns(w, { q: '2³ = ?' }, false, '8', '6');
+    raspuns(w, { q: '2³ = ?' }, true, '8', '8');
+    const g = JSON.parse(w.localStorage.getItem('stat:mat')).g;
+    assert.deepEqual(g.map(x => x.r).sort(), asteptat);
+  }
+});
+
+test('„Resetează progresul” șterge și cheile din `resetare`, dar numai pe ele', () => {
+  for (const resetare of [undefined, ['k-xp', 'stat:k']]) {
+    const dom = new JSDOM('<body><div id="app"></div><button id="theme"></button></body>', { url: 'https://talantul-in-negot.github.io/app/#/stats', runScripts: 'outside-only', pretendToBeVisual: true });
+    const w = dom.window; w.scrollTo = () => {}; w.DATA = { units: [] };
+    for (const k of ['k', 'k-xp', 'stat:k', 'alta-aplicatie']) w.localStorage.setItem(k, '{}');
+    let intrebare = ''; w.confirm = m => { intrebare = m; return true; };
+    w.eval(readFileSync(cale('lectii.v1.js'), 'utf8'));
+    w.Lectii.start({ cheie: 'k', titlu: 'Test', resetare });
+    [...w.document.querySelectorAll('button')].find(b => /Resetează/.test(b.textContent)).click();
+    assert.deepEqual(Object.keys(w.localStorage).sort(), resetare ? ['alta-aplicatie'] : ['alta-aplicatie', 'k-xp', 'stat:k']);
+    assert.match(intrebare, resetare ? /puncte.*statistici/ : /^Ștergi tot progresul\?$/);
+    w.close();
+  }
+});
+
 test('lecțiile pornesc și cu stocare coruptă sau blocată', () => {
   const ruleaza = (pregateste) => {
     const dom = new JSDOM('<body><div id="app"></div><button id="theme"></button></body>', { url: 'https://talantul-in-negot.github.io/app/', runScripts: 'outside-only', pretendToBeVisual: true });
