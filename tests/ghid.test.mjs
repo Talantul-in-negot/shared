@@ -39,11 +39,11 @@ test('întrebările de fiecare zi se recunosc, iar întrebările despre lecție 
     'ce este un robot?', 'vreau să mor de râs', 'nu înțeleg fracțiile', 'cum mulțumesc în germană', 'progresie', '', '???']) assert.equal(intentie(q), null, q);
 });
 
-test('mesajul trist primește un răspuns blând, cu un adult și Telefonul Copilului; nu ajunge la aplicație și nu se notează', () => {
+test('mesajul trist primește un răspuns blând, cu un adult de încredere; nu ajunge la aplicație și nu se notează', () => {
   const spuse = [], w = porneste({ faq: [[/nota/, 'test', 'Fila Test']], laRaspuns: ok => spuse.push(ok) });
   const t = spune(w, 'sunt trist, am luat notă mică');
-  assert.match(t, /părinte/); assert.match(t, /116 111/); assert.doesNotMatch(t, /Fila Test/);
-  assert.match(spune(w, 'mă bat colegii'), /adult în care ai încredere.*116 111.*112/);
+  assert.match(t, /părinte/); assert.doesNotMatch(t, /Fila Test/);
+  assert.match(spune(w, 'mă bat colegii'), /adult în care ai încredere.*112/);
   assert.deepEqual(spuse, []); assert.equal(w.Robotel.faraRaspuns().length, 0);
 });
 

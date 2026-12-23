@@ -736,10 +736,10 @@
       const da = (...noduri) => ({ noduri: noduri.filter(Boolean), gasit: true }), acumBtn = pasii().length ? intreaba('Ce fac acum?') : null;
       switch (ce) {
         case 'pericol': return { noduri: [cardul(h('p', {}, 'Îmi pare rău că treci prin asta. Nu e vina ta și nu trebuie să te descurci fără ajutor.'),
-          h('p', {}, 'Spune-i chiar acum unui adult în care ai încredere. Poți suna gratuit la Telefonul Copilului: ', h('a', { href: 'tel:116111' }, '116 111'), '. Dacă ești în pericol, sună la ', h('a', { href: 'tel:112' }, '112'), '.'),
+          h('p', {}, 'Spune-i chiar acum unui adult în care ai încredere. Dacă ești în pericol, sună la ', h('a', { href: 'tel:112' }, '112'), '.'),
           h('p', {}, 'Eu sunt doar un program, dar oamenii aceștia te pot ajuta.'))], gasit: null, tacut: true };
         case 'trist': return { noduri: [cardul(h('p', {}, 'Îmi pare rău că ți-e greu. O notă sau o greșeală nu spune cât valorezi; arată doar ce mai ai de exersat.'),
-          h('p', {}, 'Vorbește cu cineva în care ai încredere: un părinte, un profesor, un prieten. Dacă vrei să vorbești cu altcineva, la Telefonul Copilului, ', h('a', { href: 'tel:116111' }, '116 111'), ', suni gratuit.')),
+          h('p', {}, 'Vorbește cu cineva în care ai încredere: un părinte, un profesor, un prieten.')),
           acumBtn ? cardul(h('p', {}, 'Când ești gata, facem împreună un pas mic:'), acumBtn) : null].filter(Boolean), gasit: null, tacut: true };
         case 'salut': return da(cardul(h('p', {}, 'Salut! Cu ce începem?'), acumBtn, ...incearca(2)));
         case 'multumesc': return da(cardul(h('p', {}, 'Cu drag! Spor la învățat.'), acumBtn));
