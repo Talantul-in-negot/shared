@@ -383,7 +383,7 @@
     ['salut', new RegExp('^(buna|buna ziua|buna dimineata|buna seara|salut|salutare|hei|hey|hello|hi|ceau|ciao|servus|noroc)( ce (mai )?faci)?' + POLITE)],
     ['multumesc', new RegExp('^(ok |bine |super )?(multumesc|multumim|mersi|merci|ms|thanks|thank you|danke)( (mult|frumos|foarte mult|pentru ajutor))*' + POLITE)],
     ['cine', new RegExp('^((cine|ce) esti( tu)?|(tu )?esti (tu )?(un |o )?(robot|om|real|persoana|program|viu|ai|inteligenta artificiala|chatgpt)( adevarat| real)?|cum te (cheama|numesti)|cine te a (facut|creat))' + POLITE)],
-    ['poti', new RegExp('^(ce (mai )?(poti|stii)( tu)?( sa)?( faci)?|cu ce (ma|ne) (poti ajuta|ajuti)|cum (ma|ne) (poti ajuta|ajuti)|la ce (esti bun|folosesti)|ce (pot|sa) te intreb|ce pot sa te intreb)' + POLITE)],
+    ['poti', new RegExp('^(ce (mai )?(poti|stii)( tu)?( sa)?( faci| face)?|cu ce (ma|ne) (poti ajuta|ajuti)|cum (ma|ne) (poti ajuta|ajuti)|la ce (esti bun|folosesti)|ce (pot|sa) te intreb|ce pot sa te intreb)' + POLITE)],
     ['ajutor', new RegExp('^(ajutor|help|ajuta ma|ma (poti ajuta|ajuti)|am nevoie de ajutor|vreau ajutor)' + POLITE)],
     // continuarea discuției: „dă-mi un exercițiu (despre verb)”, „încă un exemplu”, „explică mai simplu”; ultimul grup = despre ce
     ['exercitiu', new RegExp('^' + VREAU + '(?:inca |alt |alta |un |o |niste |cateva |mai multe )*(?:exercitii|exercitiu|probleme|problema)' + DESPRE + POLITE)],

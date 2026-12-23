@@ -31,11 +31,11 @@ const alege = (w, i) => w.document.querySelectorAll('main .opt')[i].click();
 
 test('întrebările de fiecare zi se recunosc, iar întrebările despre lecție nu', () => {
   const { intentie } = porneste().Robotel;
-  for (const [q, ce] of [['Bună!', 'salut'], ['salut robotelule', 'salut'], ['Mulțumesc mult', 'multumesc'], ['cine ești?', 'cine'], ['ești om?', 'cine'], ['Ce poți să faci?', 'poti'], ['cu ce mă poți ajuta', 'poti'],
+  for (const [q, ce] of [['Bună!', 'salut'], ['salut robotelule', 'salut'], ['Mulțumesc mult', 'multumesc'], ['cine ești?', 'cine'], ['ești om?', 'cine'], ['Ce poți să faci?', 'poti'], ['ce poți face?', 'poti'], ['ce știi să faci', 'poti'], ['cu ce mă poți ajuta', 'poti'],
     ['ajutor', 'ajutor'], ['Dă-mi un indiciu', 'indiciu'], ['Mai vreau un indiciu', 'indiciu'], ['care e răspunsul corect?', 'raspuns'], ['nu înțeleg', 'neinteles'], ['explică-mi mai simplu', 'neinteles'],
     ['Ce fac acum?', 'acum'], ['ce să învăț azi?', 'acum'], ['ce să fac', 'acum'], ['cum mut progresul pe alt telefon?', 'mut'], ['cum șterg progresul?', 'sterg'], ['Întrebări fără răspuns', 'fara'],
     ['sunt trist, am luat notă mică', 'trist'], ['mă simt foarte singură', 'trist'], ['am luat 4', 'trist'], ['vreau să mor', 'pericol'], ['mă bat colegii la școală', 'pericol']]) assert.equal(intentie(q), ce, q);
-  for (const q of ['Ce este verbul?', 'O bună comunicare', 'indicii de timp', 'ce mod are verbul din sunt trist?', 'analizează „sunt trist”', 'ce fac verbele auxiliare?', 'ce învăț în lecția aceasta?', 'cum primesc puncte?',
+  for (const q of ['Ce este verbul?', 'O bună comunicare', 'indicii de timp', 'ce mod are verbul din sunt trist?', 'analizează „sunt trist”', 'ce fac verbele auxiliare?', 'ce poți face cu verbul?', 'ce învăț în lecția aceasta?', 'cum primesc puncte?',
     'ce este un robot?', 'vreau să mor de râs', 'nu înțeleg fracțiile', 'cum mulțumesc în germană', 'progresie', '', '???']) assert.equal(intentie(q), null, q);
 });
 
