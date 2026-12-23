@@ -108,6 +108,7 @@ Scopul lui, la fel în toate aplicațiile: ajută elevul să facă pasul următo
 
 - **„Ce fac acum?”** propune un pas: testul neterminat (rang 1), greșelile de repetat azi (2), secțiunea sub 80% (3), ce propune aplicația (4).
 - **„Dă-mi un indiciu”** merge la întrebarea deschisă: întâi regula, apoi un sfat, apoi o variantă de tăiat. Răspunsul e acoperit cu „…” oriunde apare în regulă (`Robotel.ascunde`). Explicația vine numai după ce elevul a răspuns. **La test nu dă indicii.**
+- **Discuția continuă:** robotul ține minte ultima noțiune la care a răspuns. „Explică mai simplu” arată prima propoziție și un exemplu, „dă-mi un exemplu” unul nou, „dă-mi un exercițiu” deschide exercițiile ei. Merge și direct: „exercițiu despre dativ”. Sub răspuns apar numai butoanele pentru ce există. Nimic nu e inventat: exemplele vin din lecții sau din întrebări rezolvate ale aplicației (nu și în timpul unui test).
 - **După două greșeli la rând**, la exersare, se oferă să arate regula. După „Nu acum” tace 10 răspunsuri.
 - **Altă materie:** când aplicația nu știe răspunsul, dar cuvintele țin de alta (`MATERII`), arată un link spre ea.
 - **Întrebările fără răspuns** rămân doar pe dispozitiv (`robotel:fara-raspuns`, cel mult 100; nu intră în „Salvează progresul”). Le vezi scriind robotului „Întrebări fără răspuns”.
@@ -119,6 +120,8 @@ Ce poate da aplicația în `init`, totul opțional:
 | `pasi: () => [{ rang, text, buton, mergi }]` | propunerile ei pentru „Ce fac acum?” |
 | `exerseaza: secțiune => funcție sau null` | deschide exercițiile unei secțiuni din statistici |
 | `indiciu: q => ({ titlu, text, simplu, loc })` | regula de care ține o întrebare (altfel `q.indiciu`); `simplu` = textul fără marcaje |
+| `exersari: () => [{ nume, intrebari: () => […], mergi }]` | seturile de exerciții; motorul alege setul și exemplele după noțiune (`ro`, `mate`, `fizica`, `engleza`) |
+| `teme: true` | răspunsurile aduc singure noțiunea: `compune({ …, tema: rezultat => ({ nume, text, exemple, vazute, exercitiu: { buton, mergi } }) })` (`romana`, `matematica`, prin `Lectii.tema`) |
 | `desen: text => nod` | cum se desenează regula și explicația (formule, HTML) |
 | `pot`, `progres`, `sterge` | textele ei: ce știe, cum se mută progresul, cum se șterge |
 | `aplicatiaIntai: true` | întâi răspunsul aplicației (`germana`: „bună ziua” e și un cuvânt de tradus) |

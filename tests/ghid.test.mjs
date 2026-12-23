@@ -153,3 +153,58 @@ test('fără statistici și fără exerciții, robotul merge și nu promite ce n
   assert.doesNotMatch(spune(w, 'Ce poți să faci?'), /indiciu când|bine să repeți/); assert.match(spune(w, 'cine ești?'), /program, nu o persoană/);
   w.Robotel.open(); assert.equal(buton(w, 'Ce fac acum?'), undefined);
 });
+
+// ---------- continuarea discuției ----------
+const SETURI = { deschis: [] };
+const cuSeturi = {
+  glosar: [['antonim', 'teorie', null, 'Cuvânt cu sens opus altui cuvânt. Se folosește ca să arăți un contrast puternic între două idei diferite.'], ['sinonim', 'teorie', null, 'Cuvânt cu același sens.'], ['rimă', 'teorie', null, 'Potrivirea sunetelor de la sfârșitul versurilor.']],
+  deschide: () => {}, sugestii: ['Ce este un antonim?'],
+  exersari: () => [
+    { nume: 'Antonime', mergi: () => SETURI.deschis.push('antonime'), intrebari: () => [
+      { type: 'mcq', q: 'Ce este „drum – cale”?', options: ['sinonime', 'antonime'], answer: 0, why: 'Au același sens.' },
+      { type: 'mcq', q: 'Care este antonimul lui „alb”?', options: ['negru', 'gri'], answer: 0, why: 'Negru e opusul lui alb.' }] },
+    { nume: 'Sensuri', mergi: () => SETURI.deschis.push('sensuri'), intrebari: () => [{ type: 'fill', q: 'Scrie un sinonim pentru „cale”.', answers: ['drum'], why: '' }] }],
+};
+
+test('continuarea discuției: exemplu, mai simplu și exercițiu despre ultima noțiune', () => {
+  const w = porneste(cuSeturi); SETURI.deschis.length = 0;
+  assert.match(spune(w, 'Dă-mi un exemplu'), /Despre ce\?/);
+  assert.match(spune(w, 'Ce este un antonim?'), /sens opus.*Explică mai simplu.*Dă-mi un exemplu.*Dă-mi un exercițiu/);
+  assert.match(spune(w, 'explică mai simplu'), /Pe scurt · AntonimCuvânt cu sens opus altui cuvânt\.(?!.*contrast)/);
+  assert.match(spune(w, 'Ce este un antonim?'), /antonim/i);
+  const t = spune(w, 'dă-mi un exemplu, te rog'); // despre noțiune, nu o întrebare în care ea e varianta greșită
+  assert.match(t, /Exemplu rezolvat · Antonim.*„alb”.*Răspuns: negru/); assert.doesNotMatch(t, /drum/);
+  assert.match(spune(w, 'încă un exemplu'), /Nu mai am alte exemple pentru „Antonim”/);
+  spune(w, 'dă-mi un exercițiu'); buton(w, '✏️').click(); assert.equal(SETURI.deschis.join(), 'antonime');
+  // cu noțiunea spusă în cerere
+  spune(w, 'vreau un exercițiu despre sinonime'); buton(w, '✏️').click(); assert.equal(SETURI.deschis.join(), 'antonime,sensuri');
+  // o noțiune fără exerciții: nu trimite la altceva și nu oferă ce nu are
+  assert.doesNotMatch(spune(w, 'Ce este rima?'), /Dă-mi un/);
+  assert.match(spune(w, 'dă-mi un exercițiu'), /Nu am exerciții chiar despre „Rimă”/);
+  // o întrebare fără răspuns închide subiectul
+  spune(w, 'blorg'); assert.match(spune(w, 'dă-mi un exemplu'), /Despre ce\?/);
+});
+
+test('continuarea discuției: „nu înțeleg” merge la ce a fost ultima dată; la test nu dă exemple rezolvate și nu te scoate din test', () => {
+  const w = porneste(Object.assign({}, cuSeturi, REGULA));
+  spune(w, 'Ce este un antonim?'); ruleaza(w, 'exersare');
+  assert.match(spune(w, 'nu înțeleg'), /Regula/);            // întrebarea deschisă e mai nouă
+  spune(w, 'Ce este un antonim?'); assert.match(spune(w, 'nu înțeleg'), /Pe scurt · Antonim/);
+  const t = porneste(cuSeturi); ruleaza(t, 'test'); spune(t, 'Ce este un antonim?');
+  assert.doesNotMatch(spune(t, 'dă-mi un exemplu'), /Răspuns:/);
+  assert.match(spune(t, 'dă-mi un exercițiu'), /mijlocul unui test/);
+});
+
+test('fără exerciții și teme, cererile de exemple rămân ale aplicației', () => {
+  const w = porneste({ raspunde: (q, R) => ({ noduri: [R.h('p', {}, 'aplicația: ' + q)], gasit: true }) });
+  assert.match(spune(w, 'dă-mi un exemplu'), /aplicația: dă-mi un exemplu/);
+});
+
+test('peScurt nu taie la prescurtări și nu scurtează ce e deja scurt; alegeSet înțelege „c.m.m.d.c.” și „%”', () => {
+  const { peScurt, alegeSet } = porneste().Robotel;
+  assert.equal(peScurt('Verbul la pers. I arată cine vorbește. Celelalte persoane arată cu cine sau despre cine se vorbește.'), 'Verbul la pers. I arată cine vorbește.');
+  assert.equal(peScurt('O singură propoziție, destul de lungă, dar una.'), null);
+  const set = (nume, q) => ({ nume, intrebari: () => [{ type: 'fill', q, answers: ['1'] }] });
+  const s = [set('Divizibilitate', 'Calculează c.m.m.d.c. al numerelor 4 și 6.'), set('Rapoarte', 'Cât este 20% din 50?')];
+  assert.equal(alegeSet('C.m.m.d.c.', s).set.nume, 'Divizibilitate'); assert.equal(alegeSet('procente', s).set.nume, 'Rapoarte'); assert.equal(alegeSet('cerc', s), null);
+});

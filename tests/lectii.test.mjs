@@ -45,3 +45,19 @@ test('focusul: trece pe titlul paginii când butonul apăsat s-a ascuns, dar ră
   assert.equal(p.d.activeElement, h1());
   assert.match(h1().textContent, /Modul/);
 });
+
+test('pentru robotel: exercițiile cerute despre o noțiune încep cu ea; fără exemple proprii, le ia de la noțiunea vecină', async () => {
+  const p = porneste(), cod = f => fs.readFileSync(path.resolve(import.meta.dirname, '..', f), 'utf8');
+  p.w.eval(cod('robotel.v2.js')); p.w.eval(cod('exercitii.v1.js'));
+  const l = p.w.DATA.units[0].lessons[0];
+  l.theory.push({ term: 'Verbe auxiliare', text: 'Ajută alt verb.', examples: ['am citit'] }, { term: 'Predicatul', text: 'Se acordă cu subiectul.', examples: ['Ana citește.'] });
+  l.quiz = [0, 0, 0, 0, 0, 2].map((n, i) => ({ type: 'tf', q: 'Întrebarea ' + i, answer: true, n: [n] }));
+  const verb = p.w.Lectii.tema(l.theory[0], l), pred = p.w.Lectii.tema(l.theory[2], l, 1);
+  assert.equal(JSON.stringify(verb.exemple), '[{"nume":"Verbe auxiliare","text":"am citit"}]');
+  assert.equal(pred.exemple[0], 'Ana citește.'); assert.equal(pred.vazute, 1);
+  for (let k = 0; k < 4; k++) { // întrebările sunt amestecate: noțiunea cerută e mereu prima
+    await p.mergi('#/'); pred.exercitiu.mergi(); await new Promise(r => setTimeout(r, 30));
+    assert.match(p.d.querySelector('#app .q').textContent, /Întrebarea 5/);
+  }
+  assert.equal(p.w.Lectii.tema(p.w.DATA.units[0].lessons[1].theory[0], p.w.DATA.units[0].lessons[1]).exercitiu, null);
+});

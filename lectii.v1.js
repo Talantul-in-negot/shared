@@ -16,7 +16,7 @@
     important: '★ Repere · ', dinExercitii: ' · din exercițiile manualului, nu din Repere', dinExercitiiScurt: ' · din exerciții',
     suport: 'Text-suport: ', indiciu: '', subsolFisa: '',
   };
-  window.Lectii = { v: 1, start, pasi: () => [], exerseaza: () => null, regula: () => null }; // ultimele trei, pentru robotel; start() le umple
+  window.Lectii = { v: 1, start, pasi: () => [], exerseaza: () => null, regula: () => null, tema: () => null }; // ultimele patru, pentru robotel; start() le umple
   function start(cfg) {
   const T = Object.assign({}, TEXTE, cfg.texte || {});
   const D = window.DATA || { units: [] };
@@ -376,10 +376,12 @@
   }
 
   // ---------- motor de exerciții ----------
+  let intai = null; // { l, i }: robotelul a cerut exerciții despre o noțiune; întrebările despre ea vin primele, o singură dată
   function quizTab(l, body) {
     const items = (l.quiz || []).map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id, sec: sectiune(l) }, q));
     if (!items.length) { body.append(h('p', { class: 'muted' }, 'Nu există exerciții pentru această lecție.')); return; }
-    runQuiz(body, shuffle(items), r => schimba(() => { if (S.best[l.id] == null || r.pct > S.best[l.id]) S.best[l.id] = r.pct; if (r.pct >= 70) S.studied[l.id] = true; }));
+    const nr = intai && intai.l === l.id ? intai.i : null, ceruta = nr == null ? null : q => (q.n || []).includes(nr), amestecate = shuffle(items); intai = null;
+    runQuiz(body, ceruta ? [...amestecate.filter(ceruta), ...amestecate.filter(q => !ceruta(q))] : amestecate, r => schimba(() => { if (S.best[l.id] == null || r.pct > S.best[l.id]) S.best[l.id] = r.pct; if (r.pct >= 70) S.studied[l.id] = true; }));
   }
 
   // noțiunile care sunt acum „de repetat" după întrebările din această sesiune
@@ -637,6 +639,17 @@
   Lectii.regula = q => {
     const l = findLesson(q.lessonId), t = l && (l.theory || [])[(q.n || [])[0]];
     return t ? { titlu: t.termM || t.term, text: t.textM || t.text, simplu: t.text, loc: 'Regula · ' + sectiune(l) } : null;
+  };
+
+  // noțiunea despre care s-a întrebat: „dă-mi un exemplu”, „explică mai simplu”, „dă-mi un exercițiu” (vazute = câte exemple arată deja cardul)
+  Lectii.tema = (t, l, vazute) => {
+    const i = (l.theory || []).indexOf(t), are = (l.quiz || []).length, ale = x => x.examplesM || x.examples || [];
+    // fără exemple proprii: ale unei noțiuni din aceeași lecție care vorbește despre ea („Verbul” → „Verbe predicative”)
+    const rad = Robotel.stem(norm(plain(t.term)).split(' ')[0]).slice(0, 7), vecina = ale(t).length || rad.length < 4 ? null : l.theory.find(x => x !== t && ale(x).length && (' ' + norm(plain(x.term))).includes(' ' + rad));
+    return { nume: plain(t.term), text: t.text, exemple: ale(t).length ? ale(t) : vecina ? ale(vecina).map(text => ({ nume: plain(vecina.term), text })) : [], vazute: vazute || 0,
+      // altfel, o singură întrebare rezolvată (nu mai multe: sunt chiar exercițiile lecției)
+      rezolvate: ale(t).length || vecina ? [] : (l.quiz || []).filter(q => (q.n || []).includes(i) && (q.type === 'mcq' || q.type === 'fill') && /\d|„/.test(q.q)).slice(0, 1),
+      exercitiu: are ? { buton: '✏️ Începe exercițiile', mergi: () => { intai = { l: l.id, i }; du('#/l/' + l.id + '/quiz')(); } } : null };
   };
 
   // ce primesc paginile proprii ale materiei (cfg.rute, cfg.butoaneAcasa)
