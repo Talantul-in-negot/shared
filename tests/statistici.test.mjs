@@ -195,13 +195,17 @@ test('fereastra robotului se închide la clic în afara ei, nu și în ea sau pe
   w.Robotel.open(); apasa(pop.querySelector('.helper-head, *')); assert.equal(pop.hidden, false);
 });
 
-test('robotul sărbătorește la evenimentul „robotel:bucurie” și revine singur', async () => {
-  const w = pagina();
+test('robotul sărbătorește la evenimentul „robotel:bucurie”; un al doilea eveniment repornește animația; apoi revine singur', async () => {
+  const w = pagina(), ceas = w.setTimeout;
+  w.setTimeout = (f, ms) => ceas(f, ms / 100); // cele 3 secunde de sărbătoare trec în 30 ms
   w.Robotel.init({ treiD: false });
   const m = w.document.querySelector('.mascot');
   w.document.dispatchEvent(new w.CustomEvent('robotel:bucurie'));
   assert.ok(m.classList.contains('party') && m.classList.contains('happy'));
-  w.Robotel.sarbatoreste(); assert.ok(m.classList.contains('party')); // un al doilea eveniment repornește animația
+  m.classList.remove('party');
+  w.Robotel.sarbatoreste(); assert.ok(m.classList.contains('party'));
+  await new Promise(gata => setTimeout(gata, 150));
+  assert.ok(!m.classList.contains('party'));
 });
 
 test('sărbătoarea cu iconiță: apare doar cu detalii, se înlocuiește, iconița necunoscută devine steluță, textul nu e HTML', async () => {
@@ -269,15 +273,15 @@ test('cu `text`, notația se păstrează citeț, iar greșelile vechi se curăț
   assert.deepEqual([g()[0].q, g()[0].c], ['Cât e 5/6?', '5/6']);
 });
 
-test('cu `cheie`, întrebările care diferă doar prin semne rămân separate; fără ea, ca înainte', () => {
-  for (const [cheie, asteptat] of [[q => q.q, [false, true]], [undefined, [true]]]) {
+test('cu `cheie`, întrebările care diferă doar prin semne rămân separate; și fără ea', () => {
+  for (const cheie of [q => q.q, undefined]) {
     const w = pagina();
     w.Statistici.start({ app: 'mat', eticheta: 'M', cheie });
     raspuns(w, { q: '(−2)³ = ?' }, false, '−8', '8');
     raspuns(w, { q: '2³ = ?' }, false, '8', '6');
     raspuns(w, { q: '2³ = ?' }, true, '8', '8');
     const g = JSON.parse(w.localStorage.getItem('stat:mat')).g;
-    assert.deepEqual(g.map(x => x.r).sort(), asteptat);
+    assert.deepEqual(g.map(x => x.r).sort(), [false, true]);
   }
 });
 
@@ -315,17 +319,18 @@ test('lecțiile pornesc și cu stocare coruptă sau blocată', () => {
 });
 
 // ---------- reluarea greșelilor (repetare spațiată) ----------
+const cheia = () => S.rezumat('ro').deReluat[0].k;
 test('o greșeală e de reluat imediat; după reușite revine peste 1 și 3 zile, apoi e stăpânită', () => {
   curat();
   S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Infinitivul', c: 'a merge' }, ziua(10));
   assert.equal(S.rezumat('ro', ziua(10)).scadente.length, 1);
-  S.reluare('ro', 'infinitivul', true, ziua(10));                       // prima reușită: peste 1 zi
+  S.reluare('ro', cheia(), true, ziua(10));                       // prima reușită: peste 1 zi
   assert.equal(S.rezumat('ro', ziua(10)).scadente.length, 0);
   assert.equal(S.rezumat('ro', ziua(11)).scadente.length, 1);
-  S.reluare('ro', 'infinitivul', true, ziua(11));                       // a doua: peste 3 zile
+  S.reluare('ro', cheia(), true, ziua(11));                       // a doua: peste 3 zile
   assert.equal(S.rezumat('ro', ziua(13)).scadente.length, 0);
   assert.equal(S.rezumat('ro', ziua(14)).scadente.length, 1);
-  S.reluare('ro', 'infinitivul', true, ziua(14));                       // a treia: stăpânită
+  S.reluare('ro', cheia(), true, ziua(14));                       // a treia: stăpânită
   const r = S.rezumat('ro', ziua(30));
   assert.equal(r.scadente.length, 0); assert.equal(r.stapanite, 1); assert.equal(r.deReluat.length, 1); // rămâne în istoric
 });
@@ -333,10 +338,10 @@ test('o greșeală e de reluat imediat; după reușite revine peste 1 și 3 zile
 test('„nu știam” o readuce mâine; o nouă greșeală în aplicație o face din nou scadentă', () => {
   curat();
   S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(10));
-  S.reluare('ro', 'q', true, ziua(10)); S.reluare('ro', 'q', false, ziua(11));
+  S.reluare('ro', cheia(), true, ziua(10)); S.reluare('ro', cheia(), false, ziua(11));
   assert.equal(S.rezumat('ro', ziua(11)).scadente.length, 0);
   assert.equal(S.rezumat('ro', ziua(12)).scadente.length, 1);
-  S.reluare('ro', 'q', true, ziua(12));
+  S.reluare('ro', cheia(), true, ziua(12));
   S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(12));
   assert.equal(S.rezumat('ro', ziua(12)).scadente.length, 1);
   assert.equal(S.reluare('ro', 'inexistenta', true), null);
@@ -346,7 +351,7 @@ test('reluarea nu schimbă cifrele de răspunsuri', () => {
   curat();
   S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(10));
   const inainte = S.rezumat('ro', ziua(10));
-  S.reluare('ro', 'q', true, ziua(10));
+  S.reluare('ro', cheia(), true, ziua(10));
   const dupa = S.rezumat('ro', ziua(10));
   assert.equal(dupa.n, inainte.n); assert.equal(dupa.ok, inainte.ok);
 });
@@ -405,10 +410,9 @@ test('ecranul oferă salvarea și încărcarea progresului, chiar fără statist
   assert.match(text, /Salvează progresul/); assert.match(text, /Încarcă progres/); assert.match(text, /Încă nu ai răspuns/);
 });
 
-test('cuvântul îngroșat din întrebare rămâne marcat în greșeli, cu aceeași cheie ca fără marcaj', () => {
+test('cuvântul îngroșat din întrebare rămâne marcat în greșeli', () => {
   const d = S._aplica({ n: 0, ok: 0, s: {}, z: {}, g: [] }, { ok: false, s: 'x', q: 'Ce timp are verbul îngroșat?<br>Ea <b>fugi</b> repede.' }, new Date());
   assert.equal(d.g[0].q, 'Ce timp are verbul îngroșat? Ea **fugi** repede.');
-  assert.equal(d.g[0].k, S.norm('Ce timp are verbul îngroșat? Ea fugi repede.'));
   assert.equal(S.taie('Cuvântul [[căuta{{se}}m]] și sufixul {{se}}'), 'Cuvântul **căutasem** și sufixul **se**');
 });
 
@@ -416,4 +420,70 @@ test('un marcaj tăiat la jumătate nu rămâne ca steluțe în text', () => {
   const t = S.taie('a '.repeat(77) + '<b>cuvânt foarte lung</b> final');
   assert.ok(t.endsWith('…'));
   assert.ok(!t.includes('*'), t);
+});
+
+// ---------- întrebări diferite cu același text; salvarea completă; ora de iarnă ----------
+test('întrebări cu același text, dar alt răspuns corect sau alt cuvânt îngroșat, sunt greșeli diferite', () => {
+  curat();
+  const enunt = c => ({ s: 'A', q: 'Care enunț este corect?', c });
+  S.log('ro', { ...enunt('Ei vin.'), ok: false, a: 'x' }, ziua(10));
+  S.log('ro', { ...enunt('Noi mergem.'), ok: false, a: 'y' }, ziua(10));
+  S.log('ro', { ...enunt('Noi mergem.'), ok: true }, ziua(10));
+  assert.deepEqual(S.rezumat('ro', ziua(10)).deReluat.map(g => [g.c, g.n, g.r]).sort(), [['Ei vin.', 1, false], ['Noi mergem.', 1, true]]);
+  curat();
+  S.log('ro', { s: 'A', ok: false, q: 'Ce e îngroșat? Merge <b>cu viteză</b> pe hol.', c: 'complement' }, ziua(10));
+  S.log('ro', { s: 'A', ok: false, q: 'Ce e îngroșat? Merge cu viteză <b>pe hol</b>.', c: 'complement' }, ziua(10));
+  assert.equal(S.rezumat('ro', ziua(10)).deReluat.length, 2);
+});
+
+test('greșelile păstrate cu cheia veche sunt recunoscute, nu dublate', () => {
+  curat();
+  mem['stat:ro'] = JSON.stringify({ n: 1, ok: 0, s: {}, z: {}, g: [{ k: 'care enunt este corect', q: 'Care enunț este corect?', c: 'Ei vin.', a: 'x', s: 'A', n: 1, t: 1, r: false }] });
+  S.log('ro', { s: 'A', ok: false, q: 'Care enunț este corect?', c: 'Noi mergem.' }, ziua(10)); // altă întrebare
+  S.log('ro', { s: 'A', ok: true, q: 'Care enunț este corect?', c: 'Ei vin.' }, ziua(10));     // cea veche, acum corectă
+  assert.deepEqual(S.rezumat('ro', ziua(10)).deReluat.map(g => [g.c, g.r]).sort(), [['Ei vin.', true], ['Noi mergem.', false]]);
+});
+
+test('exportul cuprinde progresul de la pian și cel mai bun scor de la engleză', () => {
+  curat();
+  const chei = ['pian.progress.v1', 'pian.scores.v1', 'pian.edits.v1', 'best', 'best_Ana'];
+  chei.forEach(k => { mem[k] = '1'; }); mem['pian.altceva'] = '1';
+  assert.deepEqual(Object.keys(S.exportaProgres().chei).sort(), [...chei].sort());
+});
+
+test('import fără loc destul: datele vechi rămân toate, cum spune și mesajul', () => {
+  curat();
+  const LIMITA = 100, set = localStorage.setItem;
+  localStorage.setItem = (k, v) => { const alte = Object.keys(mem).filter(x => x !== k).reduce((n, x) => n + mem[x].length, 0); if (alte + v.length > LIMITA) throw new Error('quota'); mem[k] = v; };
+  try {
+    const plin = n => JSON.stringify('x'.repeat(n));
+    mem['a-xp'] = plin(60); mem['b-xp'] = plin(10); const inainte = { ...mem };
+    const rez = S.importaProgres({ de: 'talantul', v: 1, chei: { 'a-xp': plin(5), 'b-xp': plin(80), 'c-xp': plin(50) } });
+    assert.equal(rez.ok, false); assert.deepEqual(mem, inainte);
+  } finally { localStorage.setItem = set; }
+});
+
+test('reluarea de mâine rămâne mâine și când se schimbă ora', () => {
+  const tz = process.env.TZ; process.env.TZ = 'Europe/Bucharest';
+  try {
+    curat();
+    S.log('ro', { s: 'A', ok: false, q: 'Q', c: 'x' }, new Date(2026, 9, 24, 18));
+    const d = new Date(S.reluare('ro', cheia(), true, new Date(2026, 9, 25, 12)).d); // 25 octombrie are 25 de ore
+    assert.deepEqual([d.getDate(), d.getHours()], [26, 0]);
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
+test('fereastra de statistici: Tab rămâne în ea, iar la închidere focusul revine unde era', () => {
+  const w = pagina(), d = w.document;
+  const b = d.createElement('button'); d.body.append(b); b.focus();
+  w.Statistici.start({ app: 'ro', eticheta: 'Română' });
+  raspuns(w, { q: 'Q' }, false, 'a', 'b');
+  w.Statistici.deschide({ app: 'ro' });
+  const butoane = [...d.querySelectorAll('.st-fer button')], tab = shiftKey => d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }));
+  assert.equal(d.activeElement, butoane[0]);
+  tab(true); assert.equal(d.activeElement, butoane.at(-1));
+  tab(false); assert.equal(d.activeElement, butoane[0]);
+  const sapt = butoane.find(x => /Ultimele 7 zile/.test(x.textContent)); sapt.focus(); sapt.click();
+  assert.match(d.activeElement.textContent, /Ultimele 7 zile/);
+  d.querySelector('.st-x').click(); assert.equal(d.activeElement, b);
 });

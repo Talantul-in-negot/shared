@@ -15,7 +15,7 @@ De ce: aplicațiile încarcă fișierele comune prin parametri `?v=N` din `index
 
 ## robotel.v2.js — asistentul (robotelul)
 
-Folosit de `ro`, `romana`, `matematica`, `engleza` și `citim-impreuna`. Aplicațiile React folosesc doar căutarea: `interviu` încarcă fișierul în `index.html` și apelează `window.Robotel.cauta` (fără fereastra și mascota comune). `germana` (PWA) îl încarcă abia când o căutare nu găsește nimic și folosește doar `Robotel.apropiate` („Voiai să spui…?” pentru greșeli de scriere); căutarea ei în dicționarul german rămâne a ei, iar `runtimeCaching` din `vite.config.ts` îl ține pentru offline. În Node, `require('./robotel.v2.js')` dă același obiect, pentru teste: `node --test tests/cautare.test.js`.
+Folosit de `ro`, `romana`, `matematica`, `mate`, `fizica`, `engleza`, `citim-impreuna` și de aplicațiile React `germana`, `interviu` și `pian`. `germana` (PWA) folosește și `Robotel.apropiate` („Voiai să spui…?” pentru greșeli de scriere); căutarea ei în dicționarul german rămâne a ei, iar `runtimeCaching` din `vite.config.ts` îl ține pentru offline. În Node, `require('./robotel.v2.js')` dă același obiect, pentru teste: `node --test tests/cautare.test.js`.
 
 **Robotul 3D** folosește three.js r128 din `shared/vendor/three.r128.min.js` (aceeași amprentă sha512 ca pe cdnjs și npm), încărcat de lângă `robotel.v2.js`. Toate aplicațiile stau pe același site (`talantul-in-negot.github.io`), deci nicio sursă din afară nu rulează în pagini; asta contează pentru `citim-impreuna`, care are conturi și un CSP `script-src 'self'`. Opțiunea `three: 'url'` din `Robotel.init` schimbă adresa, dacă e nevoie. Fără three.js (de ex. offline la prima vizită) apare robotul desenat.
 
@@ -46,7 +46,7 @@ Ordinea răspunsului: glosarul (termenul se potrivește după rădăcina cuvinte
 
 ### Căutarea comună: `Robotel.cauta(items, întrebare, opțiuni)`
 
-Dă scor fiecărei noțiuni după cuvintele din întrebare, comparate după rădăcină: titlul valorează 4, titlul lecției 2, textul 1, plus 3 dacă se găsesc toate cuvintele. O folosesc toate cele patru aplicații. Opțiuni: `norm`, `stem`, `stop`, `minLen`, `campuri: { t, l, x }` (numele câmpurilor), `bonus(x, toks)` (puncte în plus specifice aplicației: temă, termen exact, subsecțiune). Cuvintele scrise cu o greșeală (o literă în plus, lipsă, greșită sau două inversate) se corectează singure după cuvintele din conținut; cuvintele corecte, chiar dacă lipsesc din aplicație, nu se schimbă. Întoarce `{ toks, hits }`, cu cel mai bun rezultat primul. `Robotel.vezisi(hits, n)` alege rezultatele apropiate pentru „Vezi și”.
+Dă scor fiecărei noțiuni după cuvintele din întrebare, comparate după rădăcină: titlul valorează 4, titlul lecției 2, textul 1, plus 3 dacă se găsesc toate cuvintele. O folosesc toate cele patru aplicații. Opțiuni: `norm`, `stem`, `stop`, `minLen`, `campuri: { t, l, x }` (numele câmpurilor), `bonus(x, toks)` (puncte în plus specifice aplicației: temă, termen exact, subsecțiune). Un cuvânt care lipsește din conținut se corectează singur doar când e aproape sigur o greșeală: prima literă e bună și fie două litere sunt inversate, fie cuvântul e lung (rădăcina de cel puțin 7 litere) și diferă o literă. La cuvintele scurte o literă schimbată dă des alt cuvânt corect („planeta” / „planta”), așa că nu se schimbă; pentru ele rămâne „Voiai să întrebi…?”. Întoarce `{ toks, hits }`, cu cel mai bun rezultat primul. `Robotel.vezisi(hits, n)` alege rezultatele apropiate pentru „Vezi și”.
 
 ### Varianta completă (aplicația își păstrează aspectul) — ca în `romana`, `matematica`, `engleza`
 
@@ -242,5 +242,5 @@ Teste: `node --test tests/recompense.test.js`.
 
 ## Teste
 
-- `npm install` (o dată, aduce jsdom) apoi `node --test tests/*.test.js`.
+- `npm install` (o dată, aduce jsdom) apoi `npm test` (adică `node --test`, care găsește și testele `.js`, și pe cele `.mjs`).
 - `tests/pagina.mjs` încarcă un `index.html` într-un browser simulat (jsdom), cu modulele comune luate din acest folder, ca aplicațiile fără build (`ro`, `engleza`) să-și testeze exercițiile, verificarea răspunsurilor și progresul: `node --test tests/*.test.mjs` în folderul aplicației (depozitele trebuie să stea alături).

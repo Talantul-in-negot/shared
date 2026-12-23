@@ -25,14 +25,31 @@
   // ---------- stare persistată ----------
   const KEY = cfg.cheie;
   // stocarea poate lipsi (mod privat, blocată) sau conține JSON stricat: aplicația pornește oricum, de la zero
-  const citeste = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
-  const S = Object.assign({ studied: {}, best: {}, known: {}, wrong: {}, ok: {}, notions: {}, theme: '' }, citeste());
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* fără stocare (sau plină): progresul rămâne doar în sesiune */ } };
+  const obiect = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const S = {};
+  let brut; // textul din stocare de care știe fila aceasta
+  // aplicația poate fi deschisă în două file: dacă cealaltă a salvat ceva, starea se recitește, altfel s-ar șterge una pe alta
+  function sincronizeaza() {
+    let t = null, o = null;
+    try { t = localStorage.getItem(KEY); } catch (e) { /* stocare blocată */ }
+    if (t === brut) return;
+    brut = t;
+    try { o = JSON.parse(t); } catch (e) { /* stricat: de la zero */ }
+    if (!obiect(o)) o = {};
+    Object.assign(S, o);
+    ['studied', 'best', 'known', 'wrong', 'ok', 'notions'].forEach(k => { S[k] = obiect(o[k]) ? o[k] : {}; });
+    S.theme = typeof o.theme === 'string' ? o.theme : '';
+  }
+  sincronizeaza();
+  window.addEventListener('storage', sincronizeaza);
+  const save = () => { try { const t = JSON.stringify(S); localStorage.setItem(KEY, t); brut = t; } catch (e) { /* fără stocare (sau plină): progresul rămâne doar în sesiune */ } };
+  // orice schimbare a progresului trece pe aici: recitește, schimbă, salvează
+  const schimba = f => { sincronizeaza(); f(); save(); };
   if (S.theme) document.documentElement.dataset.theme = S.theme;
   document.getElementById('theme').setAttribute('aria-label', 'Schimbă tema: luminoasă sau întunecată');
   document.getElementById('theme').onclick = () => {
-    S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = S.theme; save();
+    schimba(() => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; });
+    document.documentElement.dataset.theme = S.theme;
   };
 
   // ---------- utilitare ----------
@@ -260,26 +277,38 @@
 
   // lista de definiții a unei lecții (cu stare și buton de declarare); reutilizată în pagina lecției și în paginile de teme
   function renderDefs(l, container, hide, onChange) {
-    const redraw = () => renderDefs(l, container, hide, onChange);
+    // butonul apăsat se redesenează: focusul rămâne pe cel nou, nu se pierde
+    const redraw = n => { renderDefs(l, container, hide, onChange); if (n >= 0) container.querySelectorAll('.chk')[n].focus({ preventScroll: true }); };
     container.replaceChildren(...(l.theory || []).map((t, i) => {
       const k = nKey(l, i);
       const st = notionState(l, i);
-      const chk = h('button', { class: 'chk' + (S.notions[k] ? ' on' : ''), title: 'O noțiune e „înțeleasă" când o declari tu ȘI ai trecut testele ei.', onclick: e => {
+      const declarata = !!S.notions[k];
+      const chk = h('button', { class: 'chk' + (declarata ? ' on' : ''), title: 'O noțiune e „înțeleasă" când o declari tu ȘI ai trecut testele ei.', onclick: e => {
         e.stopPropagation();
-        S.notions[k] = !S.notions[k]; if (!S.notions[k]) delete S.notions[k]; else window.FUN && FUN.declared();
-        const x = lessonNotions(l); if (x.done === x.total) S.studied[l.id] = true;
-        save(); onChange && onChange(); redraw();
-      } }, S.notions[k] ? '✓ Declarată înțeleasă' : 'Declar că am înțeles');
+        schimba(() => {
+          if (declarata) delete S.notions[k]; else S.notions[k] = true;
+          const x = lessonNotions(l); if (x.done === x.total) S.studied[l.id] = true;
+        });
+        if (!declarata) window.FUN && FUN.declared();
+        onChange && onChange(); redraw(document.activeElement === chk ? i : -1);
+      } }, declarata ? '✓ Declarată înțeleasă' : 'Declar că am înțeles');
+      const corp = h('div', { class: 'body', 'aria-hidden': hide ? 'true' : null },
+        h('p', {}, rich(t.textM || t.text)),
+        (t.examples || []).length > 0 && h('div', { class: 'ex' }, exList(t, 'Exemple: ')),
+        worked(t));
+      // definiția acoperită se descoperă cu mouse-ul (oriunde pe carte) sau din tastatură (butonul)
+      const arata = hide && h('button', { class: 'btn ghost', style: 'font-size:14px;padding:5px 12px;margin-top:8px', 'aria-expanded': 'false' }, '👁 Arată definiția');
       const d = h('div', { class: 'def' + (t.important ? ' imp' : '') + (hide ? ' hidden' : '') },
         h('div', { class: 'kind' }, h('span', { class: 'st st-' + st }, STATE_LABEL[st]), ' ' + (t.important ? T.important : '') + (KIND[t.kind] || t.kind || '') + (t.derived ? T.dinExercitii : '')),
         h('h3', {}, rich(t.term)),
         figure(t),
-        h('div', { class: 'body' },
-          h('p', {}, rich(t.textM || t.text)),
-          (t.examples || []).length > 0 && h('div', { class: 'ex' }, exList(t, 'Exemple: ')),
-          worked(t)),
-        chk);
-      d.onclick = () => { if (hide) d.classList.toggle('hidden'); };
+        corp, arata, chk);
+      d.onclick = () => {
+        if (!hide) return;
+        const ascuns = d.classList.toggle('hidden');
+        corp.setAttribute('aria-hidden', String(ascuns)); arata.setAttribute('aria-expanded', String(!ascuns));
+        arata.textContent = ascuns ? '👁 Arată definiția' : '🙈 Ascunde definiția';
+      };
       return d;
     }));
   }
@@ -290,11 +319,15 @@
     let hide = false;
     const list = h('div');
     const counter = h('span', { class: 'badge score' });
-    const upd = () => { const x = lessonNotions(l); counter.textContent = `${x.done}/${x.total} noțiuni înțelese`; };
+    let invatata;
+    const mark = h('button', { class: 'btn', onclick: () => { schimba(() => { S.studied[l.id] = !invatata; }); upd(); } });
+    // și butonul lecției: ultima noțiune declarată marchează singură lecția ca învățată
+    const upd = () => {
+      const x = lessonNotions(l); counter.textContent = `${x.done}/${x.total} noțiuni înțelese`;
+      invatata = !!S.studied[l.id]; mark.textContent = invatata ? '✓ Marcată ca învățată' : 'Marchează ca învățată';
+    };
     const draw = () => renderDefs(l, list, hide, upd);
     const tog = h('button', { class: 'btn ghost', onclick: () => { hide = !hide; tog.textContent = hide ? '👁 Arată definițiile' : '🙈 Acoperă definițiile (autotest)'; draw(); } }, '🙈 Acoperă definițiile (autotest)');
-    const mark = h('button', { class: 'btn', onclick: () => { S.studied[l.id] = !S.studied[l.id]; save(); mark.textContent = S.studied[l.id] ? '✓ Marcată ca învățată' : 'Marchează ca învățată'; } },
-      S.studied[l.id] ? '✓ Marcată ca învățată' : 'Marchează ca învățată');
     upd();
     if (cfg.legenda && th.some(t => t.textM || t.examplesM)) body.append(cfg.legenda({ h, rich }));
     body.append(h('div', { class: 'row' }, tog, mark, counter), list,
@@ -314,6 +347,11 @@
     const kk = i => cards[i].key;
     const area = h('div');
     const draw = () => {
+      const aveaFocus = area.contains(document.activeElement);
+      deseneaza();
+      if (aveaFocus) area.querySelector('.flash, .btn').focus({ preventScroll: true });
+    };
+    const deseneaza = () => {
       if (pos >= order.length) {
         const kn = cards.filter((_, i) => S.known[kk(i)]).length;
         area.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'big' }, `${kn}/${cards.length}`), h('p', {}, 'carduri marcate „Știu" (declarație, nu dovadă)'),
@@ -331,8 +369,8 @@
         h('div', { class: 'muted' }, `Card ${pos + 1} din ${order.length} · apasă pe card pentru a vedea răspunsul`), f,
         h('div', { class: 'muted', style: 'font-size:12px' }, '„Știu" te ajută doar să-ți urmărești cardurile. Înțelegerea unei noțiuni o dovedești din fila „Exersează".'),
         h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => { S.known[kk(i)] = true; save(); pos++; draw(); } }, '✓ Știu'),
-          h('button', { class: 'btn ghost', onclick: () => { delete S.known[kk(i)]; save(); pos++; draw(); } }, '✗ Mai repet')));
+          h('button', { class: 'btn', onclick: () => { schimba(() => { S.known[kk(i)] = true; }); pos++; draw(); } }, '✓ Știu'),
+          h('button', { class: 'btn ghost', onclick: () => { schimba(() => { delete S.known[kk(i)]; }); pos++; draw(); } }, '✗ Mai repet')));
     };
     body.append(area); draw();
   }
@@ -341,7 +379,7 @@
   function quizTab(l, body) {
     const items = (l.quiz || []).map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id, sec: sectiune(l) }, q));
     if (!items.length) { body.append(h('p', { class: 'muted' }, 'Nu există exerciții pentru această lecție.')); return; }
-    runQuiz(body, shuffle(items), r => { if (S.best[l.id] == null || r.pct > S.best[l.id]) S.best[l.id] = r.pct; if (r.pct >= 70) S.studied[l.id] = true; save(); });
+    runQuiz(body, shuffle(items), r => schimba(() => { if (S.best[l.id] == null || r.pct > S.best[l.id]) S.best[l.id] = r.pct; if (r.pct >= 70) S.studied[l.id] = true; }));
   }
 
   // noțiunile care sunt acum „de repetat" după întrebările din această sesiune
@@ -359,38 +397,42 @@
   }
 
   // playerul comun (shared/exercitii.v1.js); dacă pagina nu l-a încărcat încă, îl aduce acum
-  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=2';
-  function cuExercitii(fn) {
+  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=6';
+  function cuExercitii(body, fn) {
     if (window.Exercitii) return fn();
-    const s = document.createElement('script'); s.src = EX_URL; s.onload = fn; document.head.append(s);
+    const s = document.createElement('script'); s.src = EX_URL; s.onload = fn;
+    s.onerror = () => { s.remove(); body.append(h('p', { class: 'fb bad', role: 'status' }, 'Exercițiile nu s-au putut încărca. Verifică internetul și încearcă din nou.')); };
+    document.head.append(s);
   }
   const optEx = extra => Object.assign({ h, rich, plain, shuffle, figura: figure, acelasiRaspuns: cfg.acelasiRaspuns, indiciu: T.indiciu,
     laRaspuns(q, ok, mod) {
       // exercițiile generate nu intră în greșelile reținute
-      if (!q.gen && q.key) { if (ok) { delete S.wrong[q.key]; S.ok[q.key] = true; } else { delete S.ok[q.key]; S.wrong[q.key] = (S.wrong[q.key] || 0) + 1; } }
-      save();
+      if (!q.gen && q.key) schimba(() => { if (ok) { delete S.wrong[q.key]; S.ok[q.key] = true; } else { delete S.ok[q.key]; S.wrong[q.key] = (S.wrong[q.key] || 0) + 1; } });
       if (mod !== 'test') window.FUN && FUN.answer(ok);
     } }, extra);
 
-  function runQuiz(body, items, onDone) {
-    cuExercitii(() => Exercitii.ruleaza(body, items, optEx({
+  // onDone: doar la setul întreg (scorul lecției); dupa: la fiecare final, și după „Reia greșelile” (pagina își reîmprospătează cifrele)
+  function runQuiz(body, items, onDone, dupa) {
+    const reia = (box, lista, gata) => { box.remove(); runQuiz(body, shuffle(lista), gata, dupa); const q = body.querySelector('.q'); if (q) { q.tabIndex = -1; q.style.outline = 'none'; q.focus({ preventScroll: true }); } };
+    cuExercitii(body, () => Exercitii.ruleaza(body, items, optEx({
       laFinal({ pct, right, total, missed }, box) {
         onDone && onDone({ pct, right, total });
+        dupa && dupa();
         window.FUN && FUN.result(pct);
         const weak = weakNotions(items);
         box.replaceChildren(...[h('div', { class: 'big' }, pct + '%'), h('p', {}, `${right} din ${total} corecte.`),
           weak.length > 0 && h('div', { class: 'fb bad' }, h('b', {}, 'Noțiuni de repetat: '), weak.map(w => h('a', { href: `#/l/${w.l.id}/theory`, style: 'margin-right:10px' }, plain(w.term)))),
           weak.length === 0 && missed.length === 0 && !items.some(q => q.gen) && h('div', { class: 'fb ok' }, '✓ Teste trecute. Intră în „Teorie" și apasă „Declar că am înțeles" la noțiunile pe care le-ai înțeles cu adevărat.'),
           h('div', { class: 'row' },
-            missed.length > 0 && h('button', { class: 'btn', onclick: () => { box.remove(); runQuiz(body, shuffle(missed), null); } }, `Reia greșelile (${missed.length})`),
-            h('button', { class: 'btn ghost', onclick: () => { box.remove(); runQuiz(body, shuffle(items), onDone); } }, 'Reia tot'))].filter(Boolean));
+            missed.length > 0 && h('button', { class: 'btn', onclick: () => reia(box, missed, null) }, `Reia greșelile (${missed.length})`),
+            h('button', { class: 'btn ghost', onclick: () => reia(box, items, onDone) }, 'Reia tot'))].filter(Boolean));
       },
     })));
   }
 
   // test cu notă: fără verificare pe parcurs, notă de la 1 la 10 și corectare la final
   function runTest(body, items, dinNou) {
-    cuExercitii(() => Exercitii.ruleaza(body, items, optEx({ mod: 'test', dinNou,
+    cuExercitii(body, () => Exercitii.ruleaza(body, items, optEx({ mod: 'test', dinNou,
       laFinal({ pct }) { window.FUN && FUN.result(pct); } })));
   }
 
@@ -436,6 +478,8 @@
     const stats = h('div', { class: 'card', style: 'margin:14px 0' });
     const practice = h('div');
     const btns = h('div', { class: 'row' });
+    const teorie = []; // cum se redesenează definițiile fiecărei lecții
+    const reimprospateaza = () => { drawStats(); teorie.forEach(f => f()); };
     const drawStats = () => {
       const c = themeStats(t), all = themeQuestions(t), unp = themeQuestions(t, true);
       stats.replaceChildren(
@@ -443,7 +487,7 @@
         h('div', { class: 'bar' }, h('i', { style: `width:${c.pct}%` })),
         h('div', { class: 'muted', style: 'margin-top:8px' },
           `✓ ${c.ok} înțelese · ⚠ ${c.weak} de repetat · ◐ ${c.wait} în curs / în așteptarea declarației · ○ ${c.new} neexersate`));
-      const go = items => { practice.replaceChildren(); runQuiz(practice, shuffle(items).slice(0, items.length), null); practice.scrollIntoView({ behavior: 'smooth' }); };
+      const go = items => { practice.replaceChildren(); runQuiz(practice, shuffle(items).slice(0, items.length), null, reimprospateaza); practice.scrollIntoView({ behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
       btns.replaceChildren(
         h('button', { class: 'btn', disabled: !all.length, onclick: () => go(shuffle(all).slice(0, 15)) }, '🎲 15 întrebări'),
         h('button', { class: 'btn ghost', disabled: !all.length, onclick: () => go(all) }, `📝 Toate întrebările (${all.length})`),
@@ -453,7 +497,8 @@
     };
     const defs = t.ls.filter(l => (l.theory || []).length).map(l => {
       const box = h('div');
-      renderDefs(l, box, false, drawStats);
+      const deseneaza = () => renderDefs(l, box, false, drawStats);
+      teorie.push(deseneaza); deseneaza();
       return h('details', { class: 'topic-lesson', open: t.ls.length <= 3 ? '' : null },
         h('summary', {}, `${unitOf(l.unitId).unit.number}.L${l.number} · ${l.title} `, h('span', { class: 'muted' }, pl(l.theory.length, 'noțiune', 'noțiuni'))),
         box, h('a', { href: `#/l/${l.id}/theory` }, 'Deschide lecția →'));
@@ -564,7 +609,7 @@
   }
 
   // ce primesc paginile proprii ale materiei (cfg.rute, cfg.butoaneAcasa)
-  const X = { h, rich, plain, render, runQuiz, norm, S, save, D };
+  const X = { h, rich, plain, render, runQuiz, norm, S, save, schimba, D };
   deschidePagina();
   }
 })();

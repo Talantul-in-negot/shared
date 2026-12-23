@@ -22,11 +22,13 @@
   // pragurile proprii ale unor aplicații (cheia = numele aplicației), ca să stea într-un singur loc: aplicația și pagina principală le citesc de aici
   const NIVELURI_APP = { engleza: [[0,'Începător'],[100,'Explorator'],[250,'Detectiv de verbe'],[450,'Scriitor de propoziții'],[700,'Expert Past Simple'],[1000,'Maestru'],[1400,'Legendă']] };
   const NIVELURI = [[0, 'Începător'], [100, 'Explorator'], [300, 'Cercetător'], [600, 'Isteț'], [1000, 'Harnic'], [1600, 'Priceput'], [2500, 'Expert'], [4000, 'Maestru'], [6000, 'Campion'], [9000, 'Legendă']];
+  // fără nicio greșeală: după numărul de răspunsuri, nu după procentul rotunjit (199 din 200 dă tot „100%”)
+  const perfect = ev => ev.right != null ? ev.right >= ev.total : ev.pct === 100;
   const INSIGNE = [
     { id: 'primul', ic: '👣', nume: 'Primul pas', desc: 'Primul răspuns corect', cand: st => st.ok >= 1 },
     { id: 'serie5', ic: '🔥', nume: 'Serie de 5', desc: '5 răspunsuri corecte la rând', cand: st => st.run >= 5 },
     { id: 'serie10', ic: '⚡', nume: 'Serie de 10', desc: '10 răspunsuri corecte la rând', cand: st => st.run >= 10 },
-    { id: 'perfect', ic: '🎯', nume: 'Fără greșeală', desc: 'Un set de cel puțin 5 exerciții, tot corect', cand: (st, ev) => ev.tip === 'final' && ev.mod === 'exersare' && ev.total >= 5 && ev.pct === 100 },
+    { id: 'perfect', ic: '🎯', nume: 'Fără greșeală', desc: 'Un set de cel puțin 5 exerciții, tot corect', cand: (st, ev) => ev.tip === 'final' && ev.mod === 'exersare' && ev.total >= 5 && perfect(ev) },
     { id: 'nota10', ic: '🏆', nume: 'Test de 10', desc: 'Nota 10 la un test', cand: (st, ev) => ev.tip === 'final' && ev.mod === 'test' && ev.nota >= 9.5 },
     { id: 'zile3', ic: '📅', nume: '3 zile la rând', desc: 'Ai exersat 3 zile la rând', cand: st => st.zile.serie >= 3 },
     { id: 'zile7', ic: '🗓️', nume: 'O săptămână', desc: 'Ai exersat 7 zile la rând', cand: st => st.zile.serie >= 7 },
@@ -38,6 +40,18 @@
   const p2 = n => String(n).padStart(2, '0');
   const ziua = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const ieri = s => { const [y, m, d] = s.split('-').map(Number); return ziua(new Date(y, m - 1, d - 1)); };
+  // seria de arătat: dacă ultima zi de exersat nu e azi sau ieri, seria s-a întrerupt deja
+  const serieAcum = (st, azi = ziua(new Date())) => st.zile.ultima === azi || st.zile.ultima === ieri(azi) ? st.zile.serie : 0;
+  // starea salvată, cu fiecare câmp verificat: un câmp stricat pornește de la zero, celelalte rămân
+  const obiect = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  function curata(o) {
+    const st = Object.assign(nou(), obiect(o) ? o : {});
+    const numere = (x, chei) => chei.forEach(k => { x[k] = +x[k] >= 0 ? +x[k] : 0; });
+    ['insigne', 'c'].forEach(k => { if (!obiect(st[k])) st[k] = {}; });
+    st.zile = Object.assign(nou().zile, obiect(st.zile) ? st.zile : {});
+    numere(st, ['xp', 'ok', 'run', 'maxRun']); numere(st.zile, ['serie', 'max']);
+    return st;
+  }
   function nivel(xp, praguri = NIVELURI) {
     let i = 0; praguri.forEach((p, j) => { if (xp >= p[0]) i = j; });
     const de = praguri[i][0], pana = praguri[i + 1] ? praguri[i + 1][0] : null;
@@ -57,7 +71,7 @@
       if (ev.ok) { st.ok++; st.run++; st.maxRun = Math.max(st.maxRun, st.run); xp = (ev.mod === 'test' ? 15 : 10) + Math.min(st.run - 1, 5) * 2; }
       else st.run = 0;
     } else if (ev.tip === 'final') {
-      if (ev.mod === 'exersare' && ev.total >= 5 && ev.pct === 100) xp = 20;
+      if (ev.mod === 'exersare' && ev.total >= 5 && perfect(ev)) xp = 20;
       if (ev.mod === 'test' && ev.nota >= 9.5) xp = 30;
     } else if (ev.tip === 'xp') xp = Math.max(0, ev.n | 0);
     st.xp += xp;
@@ -75,7 +89,7 @@
   }
 
   if (typeof document === 'undefined') { // în node: doar motorul, pentru teste
-    module.exports = { v: 1, nou, aplica, nivel, ziua, ieri, NIVELURI, NIVELURI_APP, INSIGNE };
+    module.exports = { v: 1, nou, curata, aplica, nivel, ziua, ieri, serieAcum, NIVELURI, NIVELURI_APP, INSIGNE };
     return;
   }
 
@@ -85,10 +99,21 @@
   function start(cfg) {
     const o = { niveluri: cfg.niveluri || NIVELURI, insigne: cfg.insigne || [], comune: cfg.comune };
     const lista = (o.comune === false ? [] : INSIGNE).concat(o.insigne);
-    const citeste = () => { try { return JSON.parse(localStorage.getItem(cfg.cheie)) || {}; } catch (e) { return {}; } };
-    const salveaza = () => { try { localStorage.setItem(cfg.cheie, JSON.stringify(st)); } catch (e) { /* fără stocare: doar în sesiunea asta */ } };
-    const st = Object.assign(nou(), citeste());
-    st.zile = Object.assign(nou().zile, st.zile); st.run = 0; // seria de răspunsuri nu trece de la o zi la alta
+    const st = {};
+    let brut; // textul din stocare de care știe fila aceasta
+    // două file deschise: dacă cealaltă a salvat ceva, starea se recitește înainte de orice schimbare, altfel s-ar șterge XP-ul ei
+    function sincronizeaza() {
+      let t = null, o = null;
+      try { t = localStorage.getItem(cfg.cheie); } catch (e) { /* stocare blocată */ }
+      if (t === brut) return;
+      brut = t;
+      try { o = JSON.parse(t); } catch (e) { /* stricat: de la zero */ }
+      const run = st.run || 0; // răspunsurile la rând țin de fila aceasta și nu trec de la o zi la alta
+      Object.assign(st, curata(o)); st.run = run;
+    }
+    const salveaza = () => { try { const t = JSON.stringify(st); localStorage.setItem(cfg.cheie, t); brut = t; } catch (e) { /* fără stocare: doar în sesiunea asta */ } };
+    sincronizeaza();
+    window.addEventListener('storage', () => { sincronizeaza(); arata(); });
 
     stil();
     const placuta = el('button', 'rc-chip');
@@ -104,7 +129,8 @@
       const n = nivel(st.xp, o.niveluri);
       lv.textContent = `⭐ ${n.i + 1}`;
       umplut.style.width = n.pct + '%';
-      foc.textContent = st.zile.serie > 1 ? `🔥 ${st.zile.serie}` : '';
+      const serie = serieAcum(st);
+      foc.textContent = serie > 1 ? `🔥 ${serie}` : '';
       placuta.setAttribute('aria-label', `Nivelul ${n.i + 1}, ${n.nume}: ${st.xp} XP. ${Object.keys(st.insigne).length} insigne. Apasă pentru detalii.`);
     }
     function toast(text) {
@@ -138,6 +164,7 @@
       clearTimeout(plusT); plusT = setTimeout(() => { plusEl && plusEl.remove(); plusEl = null; plus = 0; }, 1300);
     }
     function trateaza(ev) {
+      sincronizeaza();
       const r = aplica(st, ev, o);
       salveaza(); arata(); plusXP(r.xp);
       if (r.nivelNou != null || r.insigne.length) anunta(r.nivelNou, r.insigne);
@@ -157,7 +184,7 @@
       const b = el('div', 'rc-bar mare'), i = el('i'); i.style.width = n.pct + '%'; b.append(i);
       const xp = el('p', 'rc-mic', n.pana ? `${st.xp} / ${n.pana} XP până la nivelul ${n.i + 2} (${o.niveluri[n.i + 1][1]})` : `${st.xp} XP · ai ajuns la cel mai înalt nivel!`);
       const cifre = el('div', 'rc-cifre');
-      [[st.zile.serie, st.zile.serie === 1 ? 'zi la rând' : 'zile la rând'], [st.zile.max, 'cea mai lungă serie de zile'], [st.ok, 'răspunsuri corecte'], [st.maxRun, 'corecte la rând (record)']]
+      [[serieAcum(st), serieAcum(st) === 1 ? 'zi la rând' : 'zile la rând'], [st.zile.max, 'cea mai lungă serie de zile'], [st.ok, 'răspunsuri corecte'], [st.maxRun, 'corecte la rând (record)']]
         .forEach(([v, t]) => { const c = el('div'); c.append(el('b', '', v), el('span', '', t)); cifre.append(c); });
       const raft = el('div', 'rc-ins');
       const ord = lista.filter(b => st.insigne[b.id]).concat(lista.filter(b => !st.insigne[b.id]));
@@ -219,5 +246,5 @@
     document.head.append(s);
   }
 
-  window.Recompense = { v: 1, start, nou, aplica, nivel, ziua, ieri, NIVELURI, NIVELURI_APP, INSIGNE };
+  window.Recompense = { v: 1, start, nou, curata, aplica, nivel, ziua, ieri, serieAcum, NIVELURI, NIVELURI_APP, INSIGNE };
 })();

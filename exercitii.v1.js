@@ -84,21 +84,33 @@
     return Object.assign({ h, T, rich: s => document.createTextNode(String(s)), plain: s => String(s), shuffle, figura: () => null }, o, { h, T });
   };
 
+  // la redesenare, butonul apăsat dispare; tastatura și cititorul de ecran continuă de la întrebarea (sau rezultatul) nou.
+  // Doar dacă focusul era în exercițiu: altfel nu îl mutăm din altă parte.
+  function cuFocus(box, deseneaza) {
+    const era = box.contains(document.activeElement);
+    deseneaza();
+    if (!era || box.contains(document.activeElement)) return;
+    const t = box.querySelector('.q, h2, .big'); if (!t) return;
+    t.tabIndex = -1; t.style.outline = 'none'; t.focus({ preventScroll: true });
+  }
+  // la test, varianta aleasă: clasa pentru ochi, aria-pressed pentru cititorul de ecran
+  const marcheaza = (btns, aleasa) => btns.forEach((b, n) => { b.classList.toggle('sel', aleasa(n)); b.setAttribute('aria-pressed', String(aleasa(n))); });
+
   // ---------- cum arată fiecare tip; ui() întoarce arata(valoare), care colorează după verificare ----------
   // alege(v) se cheamă când elevul își dă răspunsul; la test, de fiecare dată când îl schimbă
   const UI = {
     mcq(q, holder, c, alege, test, v0) {
       const order = c.shuffle(q.options.map((o, k) => k));
-      const btns = order.map(k => c.h('button', { class: 'opt', onclick: () => { if (test) btns.forEach((b, n) => b.classList.toggle('sel', order[n] === k)); alege(k); } }, c.rich((q.optionsM || q.options)[k])));
-      if (test && v0 != null) btns[order.indexOf(v0)].classList.add('sel');
+      const btns = order.map(k => c.h('button', { class: 'opt', onclick: () => { if (test) marcheaza(btns, n => order[n] === k); alege(k); } }, c.rich((q.optionsM || q.options)[k])));
+      if (test) marcheaza(btns, n => order[n] === v0);
       holder.append(...btns);
       return v => { btns.forEach((b, n) => { b.disabled = true; if (order[n] === q.answer) b.classList.add('ok'); }); if (v !== q.answer) btns[order.indexOf(v)].classList.add('bad'); };
     },
     tf(q, holder, c, alege, test, v0) {
-      const mk = (val, txt) => c.h('button', { class: 'opt', onclick: () => { if (test) bs.forEach(b => b.classList.toggle('sel', b === b0(val))); alege(val); } }, txt);
+      const mk = (val, txt) => c.h('button', { class: 'opt', onclick: () => { if (test) marcheaza(bs, n => bs[n] === b0(val)); alege(val); } }, txt);
       const bs = [mk(true, c.T.adevarat), mk(false, c.T.fals)];
       const b0 = v => bs[v ? 0 : 1];
-      if (test && v0 != null) b0(v0).classList.add('sel');
+      if (test) marcheaza(bs, n => v0 != null && bs[n] === b0(v0));
       holder.append(...bs);
       return v => { bs.forEach(b => b.disabled = true); const ok = v === q.answer; b0(v).classList.add(ok ? 'ok' : 'bad'); if (!ok) b0(q.answer).classList.add('ok'); };
     },
@@ -174,7 +186,8 @@
 
   function exersare(box, items, c) {
     let i = 0, right = 0; const missed = [];
-    function step() {
+    const step = () => cuFocus(box, pas);
+    function pas() {
       if (i >= items.length) {
         const r = { pct: Math.round(100 * right / items.length), right, total: items.length, missed, items, mod: 'exersare' };
         anunta('final', { right, total: r.total, pct: r.pct, nota: nota(right, r.total), mod: 'exersare' });
@@ -197,7 +210,8 @@
   function test(box, items, c) {
     const ans = new Array(items.length).fill(null);
     let i = 0;
-    function show() {
+    const show = () => cuFocus(box, arata);
+    function arata() {
       const q = items[i], holder = c.h('div');
       UI[q.type] ? UI[q.type](q, holder, c, v => { ans[i] = v; }, true, ans[i]) : UI.mcq(q, holder, c, v => { ans[i] = v; }, true, ans[i]);
       const last = i === items.length - 1;
@@ -212,6 +226,10 @@
     function end() {
       const goale = ans.filter(gol).length;
       if (goale && !confirm(c.T.goale(goale))) return;
+      cuFocus(box, corectare);
+      box.scrollIntoView && box.scrollIntoView({ block: 'start' });
+    }
+    function corectare() {
       const oks = items.map((q, k) => corect(q, ans[k], c.acelasiRaspuns));
       items.forEach((q, k) => { c.laRaspuns && c.laRaspuns(q, oks[k], 'test'); anunta('raspuns', { q, ok: oks[k], mod: 'test', sol: solutie(q, c.T), dat: textRaspuns(q, ans[k], c.T) }); });
       const right = oks.filter(Boolean).length, n = nota(right, items.length);
@@ -226,12 +244,12 @@
         c.h('h3', {}, c.T.corectare),
         c.h('ol', { class: 'ex-corectare' }, items.map((q, k) => c.h('li', {},
           c.h('div', {}, c.rich(q.qM || q.q)),
-          c.h('div', { class: oks[k] ? 'ex-da' : 'ex-nu' }, (oks[k] ? '✓ ' : '✗ ') + c.T.taRaspuns, c.rich(textRaspuns(q, ans[k], c.T))),
+          c.h('div', { class: oks[k] ? 'ex-da' : 'ex-nu' }, (oks[k] ? '✓ ' : '✗ ') + c.T.taRaspuns,
+            q.type === 'fill' ? textRaspuns(q, ans[k], c.T) : c.rich(textRaspuns(q, ans[k], c.T))), // ce a scris elevul e text, nu HTML
           !oks[k] && c.h('div', {}, c.T.corectul, c.h('b', {}, c.rich(solutie(q, c.T)))),
           q.why && c.h('small', {}, c.rich(q.whyM || q.why))))),
       ].filter(Boolean));
       c.laFinal && c.laFinal(r, box);
-      box.scrollIntoView && box.scrollIntoView({ block: 'start' });
     }
     show();
   }

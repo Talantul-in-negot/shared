@@ -39,3 +39,9 @@ test('câmpurile pot avea alte nume', () => {
   const r = R.cauta(alt, 'start', { campuri: { t: 'titlu', l: 'etichete', x: 'corp' } });
   assert.equal(r.hits[0].id, 'x');
 });
+
+test('cuvintele corecte care lipsesc din conținut nu devin alte cuvinte', () => {
+  const kb = [item('p', 'Planta', 'Rădăcina unei plante.'), item('f', 'Faptul', 'Un fapt unic.'), item('s', 'Substantivul', 'Partea de vorbire.')];
+  for (const q of ['planeta', 'lapte', 'bunica']) assert.deepEqual(R.cauta(kb, q).hits, [], q);
+  for (const q of ['substntivul', 'substantvul', 'palnta']) assert.equal(R.cauta(kb, q).hits.length, 1, q); // greșelile sigure se corectează în continuare
+});

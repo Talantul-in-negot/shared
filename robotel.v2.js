@@ -180,26 +180,27 @@
     display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#1f2a5a);border:3px solid var(--ink,#1f2a5a);border-radius:20px;
     box-shadow:0 14px 36px rgba(0,0,0,.35);overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   .helper-pop[hidden]{display:none}
-  .helper-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--ink,#1f2a5a);color:#fff}
+  .helper-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--ink,#1f2a5a);color:var(--card,#fff)}
   .helper-face{flex:none;width:46px;height:52px;display:grid;place-items:center}
   .helper-face svg{width:34px;height:38px}
   .helper-title{flex:1;line-height:1.25;font-size:.95rem}
   .helper-title span{display:block;font-size:.75rem;opacity:.85;font-weight:400}
-  .helper-x{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:50%;width:26px;height:26px;font-size:17px;cursor:pointer}
+  .helper-x{border:0;background:rgba(127,127,127,.35);color:inherit;border-radius:50%;width:26px;height:26px;font-size:17px;cursor:pointer}
   .helper-qs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
-  .askq{border:1px solid #c5cfe8;background:#f4f7fd;color:var(--ink,#1f2a5a);border-radius:99px;padding:5px 10px;font-size:.8rem;cursor:pointer}
+  /* fundalurile se fac din --card și --ink, deci se citesc și pe tema întunecată a aplicației */
+  .askq{border:1px solid #c5cfe8;background:color-mix(in srgb,var(--ink,#1f2a5a) 5%,var(--card,#fff));color:var(--ink,#1f2a5a);border-radius:99px;padding:5px 10px;font-size:.8rem;cursor:pointer}
   .helper-form{display:flex;gap:6px;padding:10px 12px}
   .helper-form input{flex:1;min-width:0;border:2px solid #c5cfe8;border-radius:99px;padding:7px 12px;font:inherit;font-size:.9rem}
   .helper-out{overflow:auto;padding:0 12px 8px;flex:1;min-height:0}
-  .helper-q{background:#e9f0fd;border-radius:14px 14px 3px 14px;padding:5px 11px;margin:2px 0 8px auto;width:fit-content;max-width:90%;font-weight:700;font-size:.85rem}
+  .helper-q{background:color-mix(in srgb,var(--ink,#1f2a5a) 10%,var(--card,#fff));border-radius:14px 14px 3px 14px;padding:5px 11px;margin:2px 0 8px auto;width:fit-content;max-width:90%;font-weight:700;font-size:.85rem}
   .helper-q:empty{display:none}
-  .helper-card{background:#f4f7fd;border-radius:14px;padding:9px 11px;margin:6px 0}
+  .helper-card{background:color-mix(in srgb,var(--ink,#1f2a5a) 5%,var(--card,#fff));border-radius:14px;padding:9px 11px;margin:6px 0}
   .helper-card p{margin:.3em 0 .5em;font-size:.9rem}
   .helper-kind{font-size:.72rem;color:var(--muted,#6b7394);margin:2px 0}
   .helper-card b{display:block}
   .helper-note{margin:0;padding:4px 12px 8px;font-size:.72rem;color:var(--muted,#6b7394);text-align:center}
   :where(.helper-pop) :where(.btn){border:none;background:#2f6fd6;color:#fff;padding:9px 14px;border-radius:8px;font-size:.95rem;cursor:pointer;margin:4px 4px 4px 0}
-  :where(.helper-pop) :where(.btn.sec){background:#e7ecf8;color:var(--ink,#1f2a5a)}
+  :where(.helper-pop) :where(.btn.sec){background:color-mix(in srgb,var(--ink,#1f2a5a) 12%,var(--card,#fff));color:var(--ink,#1f2a5a)}
   .flash-found{animation:found 2s ease-out}
   @keyframes found{0%,30%{box-shadow:0 0 0 4px #ffd43b,0 0 20px 6px rgba(255,212,59,.7)}100%{box-shadow:none}}
   @media(prefers-reduced-motion:reduce){.mascot svg,.mascot .head,.mascot .eye,.mascot .tip,.mascot .shadow,.flash-found{animation:none!important}}
@@ -212,6 +213,14 @@
     .helper-pop.answered .helper-title span,.helper-pop.answered .helper-note{display:none}}`;
 
   const ROBOT = '<svg width="46" height="52" viewBox="0 0 64 72"><defs><radialGradient id="abBody" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#6fa8e6"/><stop offset=".55" stop-color="#2f6fb8"/><stop offset="1" stop-color="#173e70"/></radialGradient><radialGradient id="abFace" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6e2f0"/></radialGradient><radialGradient id="abTip" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff6c2"/><stop offset="1" stop-color="#f5b400"/></radialGradient><linearGradient id="abShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><ellipse class="shadow" cx="32" cy="68" rx="17" ry="3.2" fill="#173e70"/><g class="head"><line x1="32" y1="6" x2="32" y2="15" stroke="#2f6fb8" stroke-width="3" stroke-linecap="round"/><circle class="tip" cx="32" cy="6" r="4.2" fill="url(#abTip)"/><rect x="8" y="26" width="5" height="14" rx="2.5" fill="#173e70"/><rect x="51" y="26" width="5" height="14" rx="2.5" fill="#173e70"/><rect x="10" y="14" width="44" height="40" rx="15" fill="url(#abBody)"/><rect x="15" y="21" width="34" height="25" rx="10" fill="url(#abFace)"/><ellipse cx="25" cy="18.5" rx="11" ry="3" fill="url(#abShine)"/><g class="eye"><ellipse cx="25" cy="32" rx="3.4" ry="4.2" fill="#173e70"/><circle cx="26.2" cy="30.6" r="1.2" fill="#fff"/></g><g class="eye"><ellipse cx="39" cy="32" rx="3.4" ry="4.2" fill="#173e70"/><circle cx="40.2" cy="30.6" r="1.2" fill="#fff"/></g><circle class="cheek" cx="20" cy="38" r="2.3" fill="#f7a1a1" opacity=".7"/><circle class="cheek" cx="44" cy="38" r="2.3" fill="#f7a1a1" opacity=".7"/><path class="mouth m-ok" d="M27 39.5 q5 3.5 10 0" stroke="#173e70" stroke-width="2" fill="none" stroke-linecap="round"/><path class="mouth m-happy" d="M26 38.5 q6 6 12 0 z" fill="#173e70"/><path class="mouth m-worry" d="M27 41.5 q5 -3 10 0" stroke="#173e70" stroke-width="2" fill="none" stroke-linecap="round"/></g><rect x="22" y="55" width="20" height="8" rx="4" fill="url(#abBody)"/></svg>';
+
+  // fiecare copie a desenului primește id-urile ei: cu id-uri repetate, culorile s-ar lua din prima copie, iar cea din
+  // fereastra închisă (display:none) nu se desenează și robotul rămâne fără corp și față
+  let nrSvg = 0;
+  function svgUnic(svg) {
+    const n = '-' + (++nrSvg), ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+    return svg.replace(/(\bid="|url\(#|href="#)([^")]+)/g, (m, a, id) => ids.has(id) ? a + id + n : m);
+  }
 
   // ---------- unelte ----------
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ş/g, 's').replace(/ţ/g, 't').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -250,7 +259,10 @@
     }
     return v;
   }
-  // un cuvânt care nu începe nicăieri un cuvânt din conținut e înlocuit cu cel mai apropiat cuvânt din conținut
+  const schimbate = (a, b) => a.length === b.length && [...a].sort().join('') === [...b].sort().join(''); // aceleași litere, altă ordine
+  // un cuvânt care nu începe nicăieri un cuvânt din conținut e înlocuit cu cel mai apropiat cuvânt din conținut, dar numai
+  // când e aproape sigur o greșeală: aceeași primă literă și fie litere inversate, fie rădăcina de cel puțin 7 litere.
+  // La cuvintele scurte o literă schimbată dă des alt cuvânt corect („lapte” → „fapte”, „planeta” → „planta”): acolo rămâne „Voiai să întrebi…?”
   function corecteaza(k, items, o, f) {
     if (k.length < 4) return k;
     const v = vocabular(items, f);
@@ -259,7 +271,7 @@
     let best = null, bd = 9, bc = 0;
     for (const w of v.words) {
       const s = o.stem(w), ds = dist(k, s), dw = dist(k, w), d = Math.min(ds, dw), c = v.cnt.get(w);
-      if (d <= maxd && (d < bd || (d === bd && c > bc))) { best = ds <= dw ? s : w; bd = d; bc = c; }
+      if (d <= maxd && w[0] === k[0] && (k.length >= 7 || schimbate(k, s)) && (d < bd || (d === bd && c > bc))) { best = ds <= dw ? s : w; bd = d; bc = c; }
     }
     return best || k;
   }
@@ -380,7 +392,7 @@
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const tpl = document.createElement('template');
     tpl.innerHTML = (cfg.panou || PANOU).trim()
-      .replace(/\{svg\}/g, cfg.svg).replace(/\{(titlu|subtitlu|placeholder|nota)\}/g, (m, k) => esc(cfg[k]));
+      .replace(/\{svg\}/g, () => svgUnic(cfg.svg)).replace(/\{(titlu|subtitlu|placeholder|nota)\}/g, (m, k) => esc(cfg[k]));
     const pop = tpl.content.firstElementChild;
     pop.hidden = true;
     const part = n => pop.querySelector(`[data-rb="${n}"]`);
@@ -392,7 +404,7 @@
     const ownMascot = !mascot; // clasele de stare (happy/worry/hop) le pune doar pe mascota lui
     if (!mascot) {
       mascot = h('button', { type: 'button', class: 'mascot', 'aria-label': cfg.titlu });
-      mascot.innerHTML = cfg.svg.replace(/width="46" height="52"/, 'width="60" height="68"');
+      mascot.innerHTML = svgUnic(cfg.svg).replace(/width="46" height="52"/, 'width="60" height="68"');
       document.body.append(mascot);
     }
     // titlul ferestrei (ex. „Salut Ana!” când aplicația știe numele); fără argument revine la titlul din configurare
@@ -410,7 +422,7 @@
         for (const el of document.querySelectorAll(cfg.zona + ' *')) {
           if (el.children.length === 0 && el.textContent.includes(needle)) {
             const target = el.closest('h2,h3,.card') || el;
-            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
             target.classList.remove('flash-found'); void target.offsetWidth; target.classList.add('flash-found');
             break;
           }
@@ -463,9 +475,14 @@
     // termenul din glosar se potrivește dacă toate cuvintele lui apar în întrebare (după rădăcină:
     // „subiectul inclus” → subiect inclus); la egalitate câștigă termenul cu mai multe cuvinte
     const words = s => norm(s).split(' ').filter(Boolean);
+    // cuvânt întreg, nu bucată de cuvânt: „adverb” nu e „verb”, „gazon” nu e „gaz”; la termenii scurți, pe care stem()
+    // nu îi scurtează, se acceptă și o terminație românească („gazele”, „modului”)
+    const TERMINATIE = /^(l|lui|ul|ului|uri|urile|urilor|ele|elor|le|lor|a|e|i|ii|ei|ea)$/;
+    const baza = w => stem(w).replace(/^(.{3,})[ae]$/, '$1'); // și la cuvintele scurte: „aria” = „arie”
+    const acelasi = (w, t) => baza(w) === baza(t) || (w.startsWith(t) && TERMINATIE.test(w.slice(t.length)));
     function glosarHit1(q) {
-      const n = norm(q), qs = new Set(words(q).map(w => stem(w)));
-      const ok = g => words(g[0]).every(w => qs.has(stem(w))) || n.includes(norm(g[0]));
+      const qs = words(q);
+      const ok = g => { const t = words(g[0]); return t.length > 0 && t.every(x => qs.some(w => acelasi(w, x))); };
       return cfg.glosar.filter(ok).sort((a, b) => words(b[0]).length - words(a[0]).length || b[0].length - a[0].length)[0];
     }
     // întâi întrebarea originală, apoi variantele cu sinonime
@@ -554,9 +571,11 @@
     }
     const toggle = () => pop.hidden ? open() : close();
     if (form) form.onsubmit = e => { e.preventDefault(); ask(input.value); };
-    if (xbtn) xbtn.onclick = close;
+    // închisă de elev din tastatură, fereastra dă focusul înapoi robotului (nu și când „Du-mă la răspuns” îl duce în pagină)
+    const inchide = () => { const era = pop.contains(document.activeElement); close(); if (era && mascot.focus) mascot.focus({ preventScroll: true }); };
+    if (xbtn) xbtn.onclick = inchide;
     mascot.onclick = toggle;
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !pop.hidden) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !pop.hidden) inchide(); });
     // clic sau atingere în afara ferestrei (și a robotului): se închide, ca să poți folosi aplicația; ferestrele aplicației (ex. statisticile) nu o țin deschisă
     document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !mascot.contains(e.target)) close(); }, true);
 
@@ -610,7 +629,7 @@
         var pd = t - self.partyAt, party = pd >= 0 && pd < 2.8, pk = party ? pd / 2.8 : 0;
         if (party) { hop = Math.abs(Math.sin(pk * Math.PI * 3)) * 0.6; cheer = (1 - Math.pow(1 - pk, 2)) * Math.PI * 4; }
         g.position.y = a * (Math.sin(t * 1.8) * 0.07 + hop);
-        g.rotation.y = a * (Math.sin(t * 0.6) * 0.2 + self.look * 0.75) + cheer;
+        g.rotation.y = a * (Math.sin(t * 0.6) * 0.2 + self.look * 0.75 + cheer);
         head.rotation.x = a * self.lookY * 0.5;
         head.rotation.z = a * (self.mood === 'worry' ? Math.sin(t * 1.3) * 0.08 : Math.sin(t * 0.9) * 0.04);
         var wd = t - self.waveAt, waving = wd >= 0 && wd < 2.2, bd = wd - 0.1;

@@ -1,6 +1,9 @@
 // Rulare: node --test tests/recompense.test.js
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
 const R = require('../recompense.v1.js');
 
 const raspuns = (ok, mod = 'exersare') => ({ tip: 'raspuns', ok, mod });
@@ -99,4 +102,49 @@ test('NIVELURI_APP: pragurile englezei sunt într-un singur loc, crescătoare ș
   for (let i = 1; i < lv.length; i++) assert.ok(lv[i][0] > lv[i - 1][0], 'praguri crescătoare');
   assert.equal(R.nivel(0, lv).i, 0);
   assert.equal(R.nivel(lv.at(-1)[0] + 1, lv).i, lv.length - 1);
+});
+
+test('„Fără greșeală”: 199 din 200 se rotunjește la 100%, dar nu e fără greșeală', () => {
+  const final = right => ({ tip: 'final', mod: 'exersare', right, total: 200, pct: Math.round(100 * right / 200) });
+  const st = R.nou();
+  assert.deepStrictEqual(R.aplica(st, final(199), { azi: ZI }), { xp: 0, nivelNou: null, insigne: [] });
+  const r = R.aplica(st, final(200), { azi: ZI });
+  assert.equal(r.xp, 20); assert.deepStrictEqual(r.insigne, ['perfect']);
+});
+
+// ---------- în pagină ----------
+function pagina(salvat) {
+  const w = new JSDOM('<!doctype html><body></body>', { url: 'https://exemplu.test/', runScripts: 'outside-only' }).window;
+  if (salvat) w.localStorage.setItem('xp', JSON.stringify(salvat));
+  w.eval(fs.readFileSync(path.join(__dirname, '../recompense.v1.js'), 'utf8'));
+  w.Recompense.start({ cheie: 'xp' });
+  return w;
+}
+const corect = w => w.document.dispatchEvent(new w.CustomEvent('exercitii:raspuns', { detail: { ok: true, mod: 'exersare' } }));
+const citeste = w => JSON.parse(w.localStorage.getItem('xp'));
+
+test('două file: XP-ul câștigat în cealaltă filă nu se pierde', () => {
+  const w = pagina();
+  corect(w); assert.equal(citeste(w).xp, 10);
+  w.localStorage.setItem('xp', JSON.stringify(Object.assign(citeste(w), { xp: 500, ok: 40, insigne: { primul: ZI, suta: ZI } }))); // cealaltă filă
+  corect(w);
+  assert.equal(citeste(w).xp, 512); // al doilea răspuns la rând în fila aceasta: 10 + 2
+  assert.equal(citeste(w).ok, 41); assert.ok(citeste(w).insigne.suta);
+  w.localStorage.removeItem('xp'); // „Resetează progresul” în cealaltă filă
+  corect(w); assert.equal(citeste(w).ok, 1);
+});
+
+test('seria întreruptă nu se mai arată ca și cum ar continua', () => {
+  const foc = zile => pagina({ xp: 50, zile }).document.querySelector('.rc-foc').textContent;
+  const azi = R.ziua(new Date());
+  assert.equal(foc({ ultima: '2026-01-05', serie: 7, max: 7 }), '');
+  assert.equal(foc({ ultima: R.ieri(azi), serie: 7, max: 7 }), '🔥 7');
+  assert.equal(foc({ ultima: azi, serie: 7, max: 7 }), '🔥 7');
+});
+
+test('un câmp stricat în datele salvate nu oprește aplicația și nu șterge restul', () => {
+  for (const stricat of [{ insigne: null }, { c: 3 }, { zile: null }, { ok: 'x' }]) {
+    const w = pagina(Object.assign({ xp: 70 }, stricat));
+    corect(w); assert.equal(citeste(w).xp, 80, JSON.stringify(stricat));
+  }
 });

@@ -9,8 +9,8 @@
  *     - ascultă evenimentul 'exercitii:raspuns' al playerului comun (shared/exercitii.v1.js) și jurnalizează singur.
  *     - opțional, pentru materii cu notație proprie (formule):
  *         text: s => s      textul fără marcaje, așa cum se păstrează și se arată („{{1//2}}” → „1/2”)
- *         cheie: q => '…'   ce deosebește două întrebări; implicit contează doar literele și cifrele,
- *                           deci „(−2)³” și „2³” ar fi aceeași întrebare
+ *         cheie: q => '…'   ce deosebește două întrebări; implicit textul întrebării (cu evidențierile)
+ *                           și răspunsul corect; „Care enunț este corect?” poate apărea la mai multe întrebări
  *   Statistici.log('interviu', { e: 'Interviu', s: 'Java', ok: false, q: 'text întrebare', c: 'răspuns corect', a: 'răspuns dat' })
  *     - pentru aplicațiile care nu folosesc playerul.
  *
@@ -28,8 +28,9 @@
 
   const PREFIX = 'stat:', MAX_GRESELI = 120, MAX_ZILE = 90, CUT = 160;
   // reluarea greșelilor, spațiat: după o reușită revii peste 1 zi, apoi peste 3 zile; a treia reușită = stăpânită
-  const INTERVALE = [1, 3], ZI = 864e5;
-  const startZi = ms => { const x = new Date(ms); x.setHours(0, 0, 0, 0); return x.getTime(); };
+  const INTERVALE = [1, 3];
+  // miezul nopții de peste n zile; cu setDate, nu cu 24 de ore: când se schimbă ora, ziua are 23 sau 25 de ore
+  const peste = (ms, n) => { const x = new Date(ms); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + n); return x.getTime(); };
 
   const azi = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -77,11 +78,16 @@
     const a = d.s[s] || (d.s[s] = [0, 0]); a[0]++; if (ok) a[1]++;
     const z = azi(now), zz = d.z[z] || (d.z[z] = [0, 0]); zz[0]++; if (ok) zz[1]++;
     const zile = Object.keys(d.z).sort(); while (zile.length > MAX_ZILE) delete d.z[zile.shift()];
-    const q = taie(ev.q), k0 = norm(q).slice(0, 80), k = ev.k ? String(ev.k).slice(0, 400) : k0;
+    const q = taie(ev.q), c = ev.c == null ? null : taie(ev.c), k = ev.k ? String(ev.k).slice(0, 400) : q && taie(ev.q, 240) + ' | ' + (c || '');
     if (k) {
       let i = d.g.findIndex(x => x.k === k);
-      // greșeală păstrată înainte ca aplicația să dea chei proprii: aceeași întrebare și același răspuns corect
-      if (i < 0 && k !== k0) { i = d.g.findIndex(x => x.k === k0 && x.q === q && x.c === taie(ev.c)); if (i >= 0) d.g[i].k = k; }
+      if (i < 0 && !ev.k && c == null) i = d.g.findIndex(x => x.q === q); // fără răspunsul corect în eveniment: după text
+      // greșeală păstrată cu cheia veche (primele 80 de litere și cifre): aceeași întrebare și același răspuns corect
+      if (i < 0) {
+        const n = norm(q), vechi = n.slice(0, 80);
+        i = vechi ? d.g.findIndex(x => x.k === vechi && (c == null || x.c === c) && (x.q === q || (!x.q.includes('**') && norm(x.q) === n))) : -1;
+        if (i >= 0) d.g[i].k = k;
+      }
       if (!ok) {
         const g = i >= 0 ? d.g.splice(i, 1)[0] : { k, q, c: '', a: '', s, n: 0 };
         g.n++; g.t = now.getTime(); g.r = false; g.s = s; g.q = q; g.b = 0; g.d = now.getTime(); g.m = false; // greșită din nou: de reluat imediat
@@ -132,15 +138,16 @@
   // o reluare: „știam” sau „nu știam” pentru o greșeală; nu schimbă cifrele de răspunsuri, doar programul reluărilor
   function reluare(app, k, stiut, now = new Date()) {
     const d = citeste(app), g = d.g.find(x => x.k === k); if (!g) return null;
-    if (stiut) { g.b = (g.b || 0) + 1; g.r = true; if (g.b > INTERVALE.length) { g.m = true; g.d = 0; } else g.d = startZi(now.getTime()) + INTERVALE[g.b - 1] * ZI; }
-    else { g.b = 0; g.r = false; g.m = false; g.d = startZi(now.getTime()) + ZI; }
+    if (stiut) { g.b = (g.b || 0) + 1; g.r = true; if (g.b > INTERVALE.length) { g.m = true; g.d = 0; } else g.d = peste(now.getTime(), INTERVALE[g.b - 1]); }
+    else { g.b = 0; g.r = false; g.m = false; g.d = peste(now.getTime(), 1); }
     scrie(app, d); return g;
   }
 
   // ---------- salvarea progresului într-un fișier și încărcarea lui (alt telefon, alt browser) ----------
+  // O aplicație nouă care salvează progres își trece cheia în PERMIS, altfel copilul îl pierde la mutarea pe alt telefon.
   // Doar chei cunoscute ale aplicațiilor (progres, puncte, statistici, profiluri); niciodată date de cont sau altceva din browser.
   // Nu cuprinde aplicațiile cu cont sau bază de date proprie (citim-impreuna: contul; germana: baza din browser).
-  const PERMIS = /^(stat:.+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|(prof|st|xp)_.+)$/;
+  const PERMIS = /^(stat:.+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|best|(prof|st|xp|best)_.+|pian\.(progress|scores|edits)\.v1)$/;
   function exportaProgres(now = new Date()) {
     const ls = depozit(), chei = {};
     if (ls) for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && PERMIS.test(k)) { const v = ls.getItem(k); if (v != null) chei[k] = v; } }
@@ -149,11 +156,12 @@
   function importaProgres(o) {
     if (!o || o.de !== 'talantul' || o.v !== 1 || !o.chei || typeof o.chei !== 'object') return { ok: false, eroare: 'Fișierul nu este un progres salvat din aplicațiile Talantul.' };
     const ls = depozit(); if (!ls) return { ok: false, eroare: 'Browserul nu permite salvarea datelor.' };
-    const bune = Object.keys(o.chei).filter(k => PERMIS.test(k) && typeof o.chei[k] === 'string' && o.chei[k].length < 2e6 && (() => { try { JSON.parse(o.chei[k]); return true; } catch (e) { return false; } })());
+    const bune = Object.keys(o.chei).filter(k => PERMIS.test(k) && typeof o.chei[k] === 'string' && o.chei[k].length < 5e6 && (() => { try { JSON.parse(o.chei[k]); return true; } catch (e) { return false; } })());
     if (!bune.length) return { ok: false, eroare: 'Fișierul nu conține progres de importat.' };
     const vechi = bune.map(k => [k, ls.getItem(k)]);
     try { bune.forEach(k => ls.setItem(k, o.chei[k])); }
-    catch (e) { try { vechi.forEach(([k, v]) => (v == null ? ls.removeItem(k) : ls.setItem(k, v))); } catch (e2) { /* nimic */ } return { ok: false, eroare: 'Nu am putut salva (spațiu plin sau stocare blocată). Nimic nu s-a schimbat.' }; }
+    catch (e) { // întâi se eliberează tot locul, apoi se pun la loc valorile vechi (care încăpeau)
+      try { bune.forEach(k => ls.removeItem(k)); vechi.forEach(([k, v]) => { if (v != null) ls.setItem(k, v); }); } catch (e2) { /* nimic */ } return { ok: false, eroare: 'Nu am putut salva (spațiu plin sau stocare blocată). Nimic nu s-a schimbat.' }; }
     return { ok: true, n: bune.length };
   }
 
@@ -270,7 +278,8 @@
 .st-acti{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .st-acti button{flex:1;min-width:120px;border:2px solid var(--accent,var(--pri,#2f6fd6));background:transparent;color:var(--accent,var(--pri,#2f6fd6));border-radius:12px;padding:9px 12px;font:inherit;font-weight:800;cursor:pointer}
 .st-acti button.pl{background:var(--accent,var(--pri,#2f6fd6));color:#fff}
-@media print{.st-fond{position:static;background:none}.st-x,.st-jos,.st-tab,.st-reia,.st-mut,.st-acti{display:none}}`;
+@media print{.st-fond{position:static;background:none}.st-x,.st-jos,.st-tab,.st-reia,.st-mut,.st-acti{display:none}}
+@media print{body:has(>.st-fond)>:not(.st-fond){display:none!important}}`;
 
   function ecran(f, app, h, redeseneaza, perioada, setP, pornesteReluare) {
     const r = rezumat(app);
@@ -312,9 +321,13 @@
     if (inchideAcum) inchideAcum(); // ferestrele vechi se închid corect (cu tot cu listener), nu doar se scot din pagină
     const vechi = document.querySelector('.st-fond'); if (vechi) vechi.remove();
     const fond = h('div', { class: 'st-fond' }), fer = h('div', { class: 'st-fer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Statistici' });
-    const inchide = () => { fond.remove(); document.removeEventListener('keydown', tasta, true); if (inchideAcum === inchide) inchideAcum = null; };
+    const inainte = document.activeElement; // unde se întoarce focusul la închidere
+    const inchide = () => { const era = fond.contains(document.activeElement); fond.remove(); if (era && inainte && inainte.isConnected && inainte.focus) inainte.focus({ preventScroll: true }); document.removeEventListener('keydown', tasta, true); if (inchideAcum === inchide) inchideAcum = null; };
     // Escape închide doar statisticile: robotul (care ascultă tot pe document) vede defaultPrevented și rămâne cum e
-    const tasta = e => { if (e.key === 'Escape') { e.preventDefault(); inchide(); } };
+    const tasta = e => { if (e.key === 'Escape') { e.preventDefault(); inchide(); return; }
+      if (e.key !== 'Tab') return; // Tab rămâne în fereastră
+      const b = [...fer.querySelectorAll('button')], prim = b[0], ultim = b[b.length - 1], a = document.activeElement;
+      if (e.shiftKey ? a === prim || !fer.contains(a) : a === ultim || !fer.contains(a)) { e.preventDefault(); (e.shiftKey ? ultim : prim).focus(); } };
     inchideAcum = inchide;
     const corp = h('div', { class: 'st-corp' }); let perioada = 'azi', reia = null;
     function pornesteReluare() {
@@ -362,7 +375,13 @@
       };
       inp.click();
     }
+    // după redesenare, focusul rămâne pe butonul cu același nume (sau pe primul), nu iese din fereastră
     function deseneaza() {
+      const a = document.activeElement, nume = corp.contains(a) ? a.textContent : null;
+      umple();
+      if (nume != null) { const b = [...corp.querySelectorAll('button')]; const t = b.find(x => x.textContent === nume) || b[0]; if (t) t.focus({ preventScroll: true }); }
+    }
+    function umple() {
       const lista = aplicatii();
       const taburi = lista.length > 1 && !(o.app || curent) ? h('div', { class: 'st-tab' }, ...lista.map(x => h('button', { type: 'button', 'aria-pressed': String(x.app === app), onclick: () => { app = x.app; deseneaza(); } }, x.e))) : null;
       const r = rezumat(app);
