@@ -116,11 +116,16 @@
   // la schimbarea paginii, cititorul de ecran află unde a ajuns: titlul ferestrei și focusul trec pe titlul paginii
   // (focusul rămâne pe loc dacă elevul scrie undeva, de exemplu în fereastra robotului)
   const titluApp = document.title;
-  window.addEventListener('hashchange', () => {
+  function deschidePagina() {
     route();
-    const h1 = app.querySelector('h1'), a = document.activeElement;
-    document.title = h1 && location.hash.length > 2 ? h1.textContent + ' · ' + titluApp : titluApp;
-    if (h1 && (!a || a === document.body || a.closest('.top'))) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+    const h1 = app.querySelector('h1');
+    document.title = h1 && location.hash.length > 2 && h1.textContent !== titluApp ? h1.textContent + ' · ' + titluApp : titluApp;
+    return h1;
+  }
+  window.addEventListener('hashchange', () => {
+    const h1 = deschidePagina(), a = document.activeElement;
+    // [hidden]: pe telefon, „Du-mă la răspuns” închide fereastra robotului, iar focusul rămâne pe butonul ascuns din ea
+    if (h1 && (!a || a === document.body || a.closest('.top, [hidden]'))) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
   });
 
   // ---------- pagini ----------
@@ -560,6 +565,6 @@
 
   // ce primesc paginile proprii ale materiei (cfg.rute, cfg.butoaneAcasa)
   const X = { h, rich, plain, render, runQuiz, norm, S, save, D };
-  route();
+  deschidePagina();
   }
 })();
