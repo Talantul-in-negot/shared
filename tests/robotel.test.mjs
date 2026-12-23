@@ -66,3 +66,20 @@ test('cuvinte găsite doar în textul unei lecții: robotul o spune și nu se bu
   w.Robotel.ask('la inceput era cuvantul'); assert.doesNotMatch(out(), /răspuns exact/); // la versete textul e chiar răspunsul
   assert.deepEqual(spuse, [false, true, false, true]);
 });
+
+test('compune: potrivirea doar din textul lecției e arătată pe scurt, ca nesigură; restul rămân sigure', () => {
+  const spuse = [], carduri = [];
+  const KB = [{ term: 'viteza', text: 'distanta pe timp' }, { term: 'instrumente', text: 'anemometrul arata viteza vantului' }, { term: 'pranz', text: 'o zi are ore' }];
+  let extra = {};
+  const w = porneste({ laRaspuns: ok => spuse.push(ok), raspunde: q => w.Robotel.compune(Object.assign({ q, nesigur: true, hits: w.Robotel.cauta(KB, q).hits,
+    carduri: { faq: f => w.Robotel.h('p', {}, f.a), hit: (x, mare) => { carduri.push([x.term, mare]); return w.Robotel.h('p', {}, x.term); } } }, extra)) });
+  const d = w.document, out = () => d.querySelector('[data-rb=raspuns]').textContent, vesel = () => d.querySelector('.mascot').classList.contains('happy');
+  const intreaba = (q, x = {}) => { extra = x; carduri.length = 0; w.Robotel.ask(q); };
+  intreaba('ce este viteza'); assert.match(out(), /Am găsit asta/); assert.deepEqual(carduri[0], ['viteza', true]); assert.ok(vesel());
+  intreaba('cate ore are o zi'); assert.match(out(), /Nu am un răspuns exact/); assert.doesNotMatch(out(), /Am găsit asta/); assert.deepEqual(carduri[0], ['pranz', false]); assert.ok(!vesel());
+  assert.deepEqual(spuse, [true, false]);
+  intreaba('ceva', { hits: [{ term: 'al aplicației', sc: 9 }] }); assert.match(out(), /Am găsit asta/); // căutarea proprie a aplicației, fără inTitlu
+  intreaba('cate ore are o zi', { faq: [{ k: /ore/, a: 'O zi are 24 de ore.' }] }); assert.match(out(), /24 de ore/); assert.doesNotMatch(out(), /răspuns exact/); assert.ok(vesel());
+  intreaba('cate ore are o zi', { nesigur: false }); assert.match(out(), /Am găsit asta/); assert.ok(vesel()); // aplicațiile unde textul e chiar răspunsul
+  intreaba('xyzxyz'); assert.equal(spuse.at(-1), false); assert.ok(!vesel());
+});

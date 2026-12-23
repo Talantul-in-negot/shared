@@ -98,6 +98,8 @@ raspunde: q => Robotel.compune({
 
 Ordinea: întrebări frecvente → rezultatul căutării (doar dacă scorul e ≥ `prag`, când există și întrebare frecventă) → „Vezi și” → „nu am găsit” + „Voiai să întrebi…?”. Întoarce `{ noduri, gasit }`.
 
+Cu `nesigur: true` (`romana`, `matematica`), dacă primul rezultat are `inTitlu: false` (îl pune `Robotel.cauta` când cuvintele apar doar în text), eticheta devine „Nu am un răspuns exact, dar cuvintele apar aici:”, cardul e cel mic, iar `gasit` e `null`: robotul nu se bucură și nici nu se întristează.
+
 ### Comune, fără cod în aplicații
 
 - **Reacția robotului:** după fiecare răspuns care întoarce `gasit` (true/false), `ask()` pune singur robotul pe `happy` / `worry`. `laRaspuns: (gasit, q) => …` e cârligul aplicației pentru animațiile ei (de ex. mascota 2D).

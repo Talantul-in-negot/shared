@@ -443,9 +443,11 @@
     /* Scheletul comun al unui răspuns de aplicație: întrebări frecvente → rezultatul căutării (doar dacă e destul de bun)
        → „Vezi și” → „nu am găsit” cu „Voiai să întrebi…?”. Aplicația dă datele și felul de a desena cardurile.
        o: { q, faq: [{k: regex, …}], hits (cel mai bun primul, cu .sc), pre: [noduri puse primele], post: [noduri după rezultate],
+            nesigur: true (potrivirile doar din text nu sunt date drept răspuns; fără el, textul e chiar răspunsul, ca regulile din engleza),
             prag (scorul sub care căutarea cedează în fața întrebării frecvente, 7), nVezi (3), same(a, b) (rezultate de același fel),
             carduri: { faq(f), hit(x, mare), eticheta(text, fel: 'gasit'|'vezi'), nimic() → noduri }, cand: [{label, n}] pentru „Voiai să întrebi…?” }
-       Întoarce { noduri, gasit }; reacția robotului o face ask() singur, după gasit. */
+       Întoarce { noduri, gasit } (gasit: null = potrivire nesigură); reacția robotului o face ask() singur, după gasit. */
+    const NESIGUR = 'Nu am un răspuns exact, dar cuvintele apar aici:';
     function compune(o) {
       const n = o.n != null ? o.n : norm(o.q || ''), C = o.carduri || {}; // o.n: întrebarea deja normalizată de aplicație (dacă are normalizarea ei)
       const et = C.eticheta || (x => h('p', { class: 'helper-kind' }, x));
@@ -454,9 +456,11 @@
       const pre = (o.pre || []).filter(Boolean), out = [...pre];
       if (faq) out.push(C.faq(faq));
       if (faq && hits.length && hits[0].sc < (o.prag == null ? 7 : o.prag)) hits = [];
+      // cuvintele apar doar în textul unei lecții (cauta() pune inTitlu: false): o arătăm pe scurt, dar nu ca răspuns
+      const slab = !!o.nesigur && !faq && !pre.length && hits.length > 0 && hits[0].inTitlu === false;
       if (hits.length) {
-        if (!faq) out.push(et('Am găsit asta:', 'gasit'));
-        out.push(C.hit(hits[0], !faq));
+        if (!faq) out.push(et(slab ? NESIGUR : 'Am găsit asta:', 'gasit'));
+        out.push(C.hit(hits[0], !faq && !slab));
         const more = vezisi(hits, o.nVezi || 3, o.same || ((a, b) => a.term === b.term));
         if (more.length) out.push(et('Vezi și:', 'vezi'), ...more.map(x => C.hit(x, false)));
       }
@@ -468,7 +472,7 @@
         const sug = cand && voiaiSa(cand, o.q);
         if (sug) out.push(sug);
       }
-      return { noduri: out, gasit };
+      return { noduri: out, gasit: slab ? null : gasit }; // null: robotul nu se bucură și nici nu se întristează
     }
     R.compune = compune;
     function card(def, entry) {
@@ -520,7 +524,7 @@
         const r = cauta(kb(), q, { bonus: x => x.sub ? 1 : 0 }); // subsecțiunile (h3) sunt mai precise
         if (r.hits.length) {
           slab = !r.hits[0].inTitlu && r.hits[0].raw.buton !== false;
-          if (slab) noduri.push(h('p', { class: 'helper-kind' }, 'Nu am un răspuns exact, dar cuvintele apar aici:'));
+          if (slab) noduri.push(h('p', { class: 'helper-kind' }, NESIGUR));
           noduri.push(kbCard(r.hits[0], true, !slab));
           const more = vezisi(r.hits, 2, (a, b) => a.raw === b.raw || !!(a.raw.el && b.raw.el && (a.raw.el === b.raw.el || a.raw.el.contains(b.raw.el) || b.raw.el.contains(a.raw.el)))); // elementele din pagină se compară pe el; cunoștințele fără el (text pur) pe identitate
           if (more.length) noduri.push(h('p', { class: 'helper-kind' }, 'Vezi și:'), ...more.map(x => kbCard(x, false)));
