@@ -48,3 +48,21 @@ test('închisă din tastatură, fereastra dă focusul înapoi robotului', () => 
   d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   assert.equal(d.querySelector('.helper-pop').hidden, true); assert.equal(d.activeElement, d.querySelector('.mascot'));
 });
+
+test('glosarul: cuvintele de legătură nu sunt termeni („are” nu e „ar”), iar pluralele rămân', () => {
+  const w = porneste({ glosar: GLOSAR });
+  const raspuns = q => { w.Robotel.ask(q); return (w.document.querySelector('.helper-card p').textContent.match(/^DEF (.*)/) || [])[1] || null; };
+  for (const q of ['Câte ore are o zi?', 'cine are dreptate', 'Câte laturi are?']) assert.equal(raspuns(q), null, q);
+  for (const [q, t] of [['ce este un ar', 'ar'], ['arul', 'ar'], ['cum calculez arii', 'arie'], ['ariile', 'arie']]) assert.equal(raspuns(q), t, q);
+});
+
+test('cuvinte găsite doar în textul unei lecții: robotul o spune și nu se bucură', () => {
+  const spuse = [], w = porneste({ laRaspuns: ok => spuse.push(ok), cunostinte: () => [{ tab: 't', term: 'Procente', text: 'Un număr întreg poate fi scris ca procent.' }, { tab: 't', term: 'Unghiul drept', text: 'Are 90 de grade.' }, { term: 'Ioan 1:1', text: 'La început era Cuvântul', buton: false }] });
+  const d = w.document, out = () => d.querySelector('[data-rb=raspuns]').textContent, m = d.querySelector('.mascot');
+  w.Robotel.ask('ce este un numar intreg');
+  assert.match(out(), /Nu am un răspuns exact.*Procente.*Vezi în aplicație/); assert.doesNotMatch(out(), /Du-mă la răspuns/); assert.ok(!m.classList.contains('happy') && !m.classList.contains('worry'));
+  w.Robotel.ask('unghi drept'); assert.match(out(), /Unghiul drept.*Du-mă la răspuns/); assert.doesNotMatch(out(), /răspuns exact/); assert.ok(m.classList.contains('happy'));
+  w.Robotel.ask('ce este un numar intreg'); assert.ok(!m.classList.contains('happy')); // nici imediat după un răspuns bun
+  w.Robotel.ask('la inceput era cuvantul'); assert.doesNotMatch(out(), /răspuns exact/); // la versete textul e chiar răspunsul
+  assert.deepEqual(spuse, [false, true, false, true]);
+});

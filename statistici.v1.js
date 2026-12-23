@@ -21,6 +21,9 @@
  *   Statistici.raspunde(întrebare, Robotel) → carduri pentru robot („Cum mă descurc?”, „Ce greșeli am făcut?”), altfel null;
  *     motorul robotelului îl cheamă singur dacă modulul e încărcat.
  *
+ * O greșeală poate aduce și ce trebuie văzut ca să poți răspunde din nou: v = Statistici.variante(q, text), cu q în formatul
+ * din exercitii.v1.js (variantele la grilă, listele la potrivire și grupare).
+ *
  * Ce se păstrează (mic, ca să nu umple localStorage, partajat de toate aplicațiile): totaluri, câte un contor pe
  * secțiune, ultimele 90 de zile, cel mult 120 de întrebări greșite (cu răspunsul corect și cel dat). */
 (function (root) {
@@ -50,6 +53,29 @@
   const plural = (n, sg, pl) => n === 1 ? '1 ' + sg : n === 0 || (n % 100 > 0 && n % 100 < 20) ? n + ' ' + pl : n + ' de ' + pl;
   const proc = (ok, n) => n ? Math.round(100 * ok / n) : 0;
 
+  // ---------- ce trebuie văzut ca să poți răspunde la reluare ----------
+  // o = variantele (grilă, adevărat/fals); l + r = cele două liste (potrivire: ce se potrivește cu ce; grupare: ce și în ce grupă); f = are figură
+  const texte = (x, max, n) => (Array.isArray(x) ? x : []).filter(s => typeof s === 'string' && s).slice(0, max).map(s => taie(s, n));
+  function curataVariante(v) {
+    if (!v || typeof v !== 'object') return null;
+    const o = texte(v.o, 8, CUT), l = texte(v.l, 12, 80), r = texte(v.r, 12, 80), z = {};
+    if (o.length > 1) z.o = o;
+    if (l.length && r.length) { z.l = l; z.r = r; }
+    if (v.f) z.f = 1;
+    return Object.keys(z).length ? z : null;
+  }
+  function variante(q, text = x => x) {
+    if (!q || typeof q !== 'object') return null;
+    const t = x => (Array.isArray(x) ? x : []).map(s => String(text(s))), abc = x => [...new Set(x)].sort((a, b) => a.localeCompare(b, 'ro')); // sortate: ordinea nu dă răspunsul de gol
+    const v = q.type === 'mcq' ? { o: t(q.options) } : q.type === 'tf' ? { o: ['Adevărat', 'Fals'] }
+      : q.type === 'match' && Array.isArray(q.pairs) ? { l: t(q.pairs.map(p => p[0])), r: abc(t(q.pairs.map(p => p[1]))) }
+      : q.type === 'classify' && Array.isArray(q.items) ? { l: t(q.items.map(i => i.t)), r: t(q.categories) } : {};
+    if (q.figure || q.graf) v.f = 1;
+    return curataVariante(v);
+  }
+  // variantele se pot apăsa numai dacă răspunsul corect e exact una dintre ele (tăiate la fel, două variante lungi pot deveni egale)
+  const seApasa = g => !!(g.v && g.v.o && new Set(g.v.o).size === g.v.o.length && g.v.o.includes(g.c));
+
   // ---------- stocare ----------
   const depozit = () => { try { return root.localStorage || null; } catch (e) { return null; } };
   const gol = () => ({ e: '', p: '', n: 0, ok: 0, s: {}, z: {}, g: [] });
@@ -64,11 +90,14 @@
       d.n = +o.n > 0 ? +o.n : 0; d.ok = +o.ok > 0 ? +o.ok : 0;
       if (o.s && typeof o.s === 'object' && !Array.isArray(o.s)) for (const k in o.s) { const v = o.s[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.s[k] = [+v[0], +v[1]]; }
       if (o.z && typeof o.z === 'object' && !Array.isArray(o.z)) for (const k in o.z) { const v = o.z[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.z[k] = [+v[0], +v[1]]; }
-      if (Array.isArray(o.g)) d.g = o.g.filter(x => x && typeof x.q === 'string' && typeof x.k === 'string').slice(0, MAX_GRESELI);
+      if (Array.isArray(o.g)) d.g = o.g.filter(x => x && typeof x.q === 'string' && typeof x.k === 'string').slice(0, MAX_GRESELI).map(x => { const v = curataVariante(x.v); if (v) x.v = v; else delete x.v; return x; });
       return d;
     } catch (e) { return gol(); } // date stricate: pornim de la zero, fără să stricăm aplicația
   }
   function scrie(app, d) { try { depozit().setItem(PREFIX + app, JSON.stringify(d)); } catch (e) { /* fără stocare: doar în sesiune */ } }
+
+  // o reușită la o greșeală: revine mai târziu, iar după ultima e stăpânită
+  function reusita(g, now) { g.b = (g.b || 0) + 1; g.r = true; if (g.b > INTERVALE.length) { g.m = true; g.d = 0; } else g.d = peste(now.getTime(), INTERVALE[g.b - 1]); }
 
   // ---------- jurnalul (logică pură) ----------
   function aplica(d, ev, now) {
@@ -92,8 +121,12 @@
         const g = i >= 0 ? d.g.splice(i, 1)[0] : { k, q, c: '', a: '', s, n: 0 };
         g.n++; g.t = now.getTime(); g.r = false; g.s = s; g.q = q; g.b = 0; g.d = now.getTime(); g.m = false; // greșită din nou: de reluat imediat
         if (ev.c != null) g.c = taie(ev.c); if (ev.a != null) g.a = taie(ev.a);
+        const v = curataVariante(ev.v); if (v) g.v = v;
         d.g.unshift(g); if (d.g.length > MAX_GRESELI) d.g.length = MAX_GRESELI;
-      } else if (i >= 0) d.g[i].r = true; // răspunsă corect după greșeală: nu mai e „de reluat”
+      } else if (i >= 0) { // răspunsă corect după greșeală, în exerciții: e o reluare reușită, dacă îi venise rândul (deci cel mult una pe zi)
+        const g = d.g[i], v = curataVariante(ev.v); if (v) g.v = v;
+        if (!g.m && (g.d || 0) <= now.getTime()) reusita(g, now); else g.r = true;
+      }
     }
     return d;
   }
@@ -138,7 +171,7 @@
   // o reluare: „știam” sau „nu știam” pentru o greșeală; nu schimbă cifrele de răspunsuri, doar programul reluărilor
   function reluare(app, k, stiut, now = new Date()) {
     const d = citeste(app), g = d.g.find(x => x.k === k); if (!g) return null;
-    if (stiut) { g.b = (g.b || 0) + 1; g.r = true; if (g.b > INTERVALE.length) { g.m = true; g.d = 0; } else g.d = peste(now.getTime(), INTERVALE[g.b - 1]); }
+    if (stiut) reusita(g, now);
     else { g.b = 0; g.r = false; g.m = false; g.d = peste(now.getTime(), 1); }
     scrie(app, d); return g;
   }
@@ -148,6 +181,21 @@
   // Doar chei cunoscute ale aplicațiilor (progres, puncte, statistici, profiluri); niciodată date de cont sau altceva din browser.
   // Nu cuprinde aplicațiile cu cont sau bază de date proprie (citim-impreuna: contul; germana: baza din browser).
   const PERMIS = /^(stat:.+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|best|(prof|st|xp|best)_.+|pian\.(progress|scores|edits)\.v1)$/;
+  // Fișierul vine de oriunde (de ex. de la un coleg), iar aplicațiile de pe site împart aceeași stocare, inclusiv contul de la
+  // citim-impreuna: fiecare cheie trebuie să aibă forma ei. Starea de la engleza nu conține niciodată marcaje HTML.
+  const eObiect = v => !!v && typeof v === 'object' && !Array.isArray(v), eText = v => typeof v === 'string';
+  const faraMarcaje = v => eText(v) ? !/[<>]/.test(v) : v && typeof v === 'object' ? Object.values(v).every(faraMarcaje) : true;
+  const FORMA = [
+    [/^best(_|$)/, v => typeof v === 'number' && v >= 0 && v <= 100],
+    [/^players$/, v => Array.isArray(v) && v.length > 0 && v.every(eText)],
+    [/^cur$/, eText],
+    [/^((prof|st|xp)_.+|friends)$/, v => eObiect(v) && faraMarcaje(v)],
+    [/./, v => !!v && typeof v === 'object'],
+  ];
+  function valoareBuna(k, text) {
+    if (typeof text !== 'string' || text.length >= 5e6) return false;
+    try { return FORMA.find(f => f[0].test(k))[1](JSON.parse(text)); } catch (e) { return false; }
+  }
   function exportaProgres(now = new Date()) {
     const ls = depozit(), chei = {};
     if (ls) for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && PERMIS.test(k)) { const v = ls.getItem(k); if (v != null) chei[k] = v; } }
@@ -156,7 +204,7 @@
   function importaProgres(o) {
     if (!o || o.de !== 'talantul' || o.v !== 1 || !o.chei || typeof o.chei !== 'object') return { ok: false, eroare: 'Fișierul nu este un progres salvat din aplicațiile Talantul.' };
     const ls = depozit(); if (!ls) return { ok: false, eroare: 'Browserul nu permite salvarea datelor.' };
-    const bune = Object.keys(o.chei).filter(k => PERMIS.test(k) && typeof o.chei[k] === 'string' && o.chei[k].length < 5e6 && (() => { try { JSON.parse(o.chei[k]); return true; } catch (e) { return false; } })());
+    const bune = Object.keys(o.chei).filter(k => PERMIS.test(k) && valoareBuna(k, o.chei[k]));
     if (!bune.length) return { ok: false, eroare: 'Fișierul nu conține progres de importat.' };
     const vechi = bune.map(k => [k, ls.getItem(k)]);
     try { bune.forEach(k => ls.setItem(k, o.chei[k])); }
@@ -165,7 +213,7 @@
     return { ok: true, n: bune.length };
   }
 
-  const API = { v: 1, reluare, exportaProgres, importaProgres, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
+  const API = { v: 1, variante, reluare, exportaProgres, importaProgres, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
   if (typeof document === 'undefined') { // în node: doar logica, pentru teste
     API.raspunde = () => null; API.deschide = () => {}; API.start = () => {}; API.are = () => false;
     if (typeof module !== 'undefined') module.exports = API;
@@ -187,7 +235,7 @@
       const d = e.detail || {}, q = d.q || {};
       let s = null; try { s = cfg.sectiune ? cfg.sectiune(q) : (q.sectiune || q.sec || q.cat); } catch (x) { /* secțiunea rămâne „General” */ }
       let k = null; try { k = cfg.cheie ? cfg.cheie(q) : null; } catch (x) { /* rămâne cheia implicită */ }
-      log(curent, { e: eticheta, s, ok: d.ok, k, q: text(q.qM || q.q), c: text(d.sol), a: text(d.dat) });
+      log(curent, { e: eticheta, s, ok: d.ok, k, q: text(q.qM || q.q), c: text(d.sol), a: text(d.dat), v: variante(q, text) });
     });
   }
   const are = app => { const a = app || curent; return aplicatii().some(x => x.app === a); };
@@ -278,6 +326,11 @@
 .st-acti{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .st-acti button{flex:1;min-width:120px;border:2px solid var(--accent,var(--pri,#2f6fd6));background:transparent;color:var(--accent,var(--pri,#2f6fd6));border-radius:12px;padding:9px 12px;font:inherit;font-weight:800;cursor:pointer}
 .st-acti button.pl{background:var(--accent,var(--pri,#2f6fd6));color:#fff}
+.st-var{display:grid;gap:8px;margin-top:10px}
+.st-var button{border:2px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:12px;padding:10px 12px;font:inherit;text-align:left;cursor:pointer}
+.st-var button:disabled{cursor:default;opacity:1}
+.st-var .da{border-color:#2b8a3e;background:rgba(43,138,62,.18)}
+.st-var .nu{border-color:#d9534f;background:rgba(217,83,79,.18)}
 @media print{.st-fond{position:static;background:none}.st-x,.st-jos,.st-tab,.st-reia,.st-mut,.st-acti{display:none}}
 @media print{body:has(>.st-fond)>:not(.st-fond){display:none!important}}`;
 
@@ -301,7 +354,7 @@
       r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
         h('div', { class: 'st-bara', role: 'img', 'aria-label': s.s + ': ' + s.pct + '% corecte' }, h('i', { style: 'width:' + s.pct + '%' })))));
     }
-    const P = { azi: ['Azi', r.greseliAzi, 'Nicio greșeală azi. Bravo!'], sapt: ['Ultimele 7 zile', r.greseliSapt, 'Nicio greșeală în ultimele 7 zile. Bravo!'], toate: ['De reluat', r.deReluat, 'Nicio greșeală de reluat. Bravo!'] };
+    const P = { azi: ['Azi', r.greseliAzi, 'Nicio greșeală azi. Bravo!'], sapt: ['Ultimele 7 zile', r.greseliSapt, 'Nicio greșeală în ultimele 7 zile. Bravo!'], toate: ['De reluat', r.deReluat.filter(g => !g.m), 'Nicio greșeală de reluat. Bravo!'] };
     const per = P[perioada] ? perioada : 'toate', lg = P[per][1];
     corp.push(h('h3', {}, 'Greșeli'));
     if (r.scadente.length) corp.push(h('button', { type: 'button', class: 'st-reia', onclick: pornesteReluare }, '🔁 Reia greșelile (' + Math.min(r.scadente.length, 20) + ')'));
@@ -332,20 +385,36 @@
     const corp = h('div', { class: 'st-corp' }); let perioada = 'azi', reia = null;
     function pornesteReluare() {
       const lista = rezumat(app).scadente.slice(0, 20).map(g => g.k);
-      if (lista.length) { reia = { app, lista, i: 0, stiute: 0, nu: 0, arata: false }; deseneaza(); }
+      if (lista.length) { reia = { app, lista, i: 0, stiute: 0, nu: 0, arata: false, ales: null }; deseneaza(); }
     }
     // ecranul de reluare: întrebarea, „arată răspunsul”, apoi „știam / nu știam”
     function sesiune() {
       const iesire = h('button', { type: 'button', onclick: () => { reia = null; deseneaza(); } }, reia.i >= reia.lista.length ? '← Înapoi la statistici' : 'Ieși din reluare');
       if (reia.i >= reia.lista.length) {
         return [h('h3', {}, 'Reluare încheiată'), h('div', { class: 'st-card' }, h('b', {}, reia.stiute + ' știute, ' + reia.nu + ' de mai repetat'),
-          h('small', {}, reia.nu ? 'Cele nestiute revin mâine; cele știute, peste 1 sau 3 zile.' : 'Bravo! Cele știute revin peste 1 sau 3 zile, ca să rămână în minte.')), h('div', { class: 'st-acti' }, iesire)];
+          h('small', {}, reia.nu ? 'Cele neștiute revin mâine; cele știute, peste 1 sau 3 zile.' : 'Bravo! Cele știute revin peste 1 sau 3 zile, ca să rămână în minte.')), h('div', { class: 'st-acti' }, iesire)];
       }
       const g = citeste(reia.app).g.find(x => x.k === reia.lista[reia.i]);
       if (!g) { reia.i++; return sesiune(); }
-      const urm = stiut => () => { reluare(reia.app, g.k, stiut); if (stiut) reia.stiute++; else reia.nu++; reia.i++; reia.arata = false; deseneaza(); };
-      return [h('p', { class: 'helper-kind' }, 'Reluare · ' + (reia.i + 1) + ' din ' + reia.lista.length),
-        h('div', { class: 'st-card' }, h('b', {}, ...marcat(h, g.q)), h('small', {}, g.s || ''),
+      const noteaza = stiut => { reluare(reia.app, g.k, stiut); if (stiut) reia.stiute++; else reia.nu++; };
+      const mai = () => { reia.i++; reia.arata = false; reia.ales = null; deseneaza(); };
+      const urm = stiut => () => { noteaza(stiut); mai(); };
+      const v = g.v || {}, cap = h('p', { class: 'helper-kind' }, 'Reluare · ' + (reia.i + 1) + ' din ' + reia.lista.length);
+      const figura = v.f ? h('small', {}, '🖼 Întrebarea are și o figură: o vezi în aplicație.') : null;
+      const enunt = [h('b', {}, ...marcat(h, g.q)), h('small', {}, g.s || ''), figura];
+      if (seApasa(g)) { // grilă, adevărat/fals: elevul alege, iar aplicația verifică
+        const ales = reia.ales, gata = ales != null, bun = gata && v.o[ales] === g.c;
+        const alege = i => () => { reia.ales = i; noteaza(v.o[i] === g.c); deseneaza(); };
+        return [cap, h('div', { class: 'st-card' }, ...enunt),
+          h('div', { class: 'st-var' }, ...v.o.map((x, i) => h('button', Object.assign({ type: 'button', class: gata && x === g.c ? 'da' : i === ales ? 'nu' : '', onclick: alege(i) }, gata ? { disabled: '' } : {}),
+            ...marcat(h, x), gata && x === g.c ? ' ✓' : i === ales ? ' ✗' : null))),
+          gata ? h('p', { role: 'status' }, h('b', {}, bun ? '✅ Corect!' : ales < 0 ? 'Răspunsul corect: ' : '❌ Nu chiar. Răspunsul corect: '), ...(bun ? [] : marcat(h, g.c))) : null,
+          h('div', { class: 'st-acti' }, gata ? h('button', { type: 'button', class: 'pl', onclick: mai }, 'Mai departe →') : h('button', { type: 'button', onclick: alege(-1) }, '🤔 Nu știu'), iesire)];
+      }
+      const liste = v.o ? [h('ul', { class: 'st-lista' }, ...v.o.map(x => h('li', {}, ...marcat(h, x))))]
+        : v.l ? [h('p', {}, ...v.l.flatMap((x, i) => [i ? ' · ' : '', ...marcat(h, x)])), h('p', {}, h('small', {}, 'De ales dintre: '), ...v.r.flatMap((x, i) => [i ? ' · ' : '', ...marcat(h, x)]))] : [];
+      return [cap,
+        h('div', { class: 'st-card' }, ...enunt, ...liste,
           reia.arata ? h('p', {}, ...(g.c ? ['Corect: ', ...marcat(h, g.c)] : ['Răspunsul îl găsești în aplicație, la această întrebare.'])) : null,
           reia.arata && g.a ? h('small', {}, 'Data trecută ai răspuns: ', ...marcat(h, g.a)) : null),
         h('div', { class: 'st-acti' }, ...(reia.arata
@@ -379,7 +448,7 @@
     function deseneaza() {
       const a = document.activeElement, nume = corp.contains(a) ? a.textContent : null;
       umple();
-      if (nume != null) { const b = [...corp.querySelectorAll('button')]; const t = b.find(x => x.textContent === nume) || b[0]; if (t) t.focus({ preventScroll: true }); }
+      if (nume != null) { const b = [...corp.querySelectorAll('button:not(:disabled)')]; const t = b.find(x => x.textContent === nume) || b[0]; if (t) t.focus({ preventScroll: true }); }
     }
     function umple() {
       const lista = aplicatii();
@@ -387,7 +456,7 @@
       const r = rezumat(app);
       const mut = h('div', { class: 'st-mut' }, h('button', { type: 'button', onclick: descarca }, '⬇ Salvează progresul'), h('button', { type: 'button', onclick: incarca }, '⬆ Încarcă progres'),
         h('small', {}, 'Fișierul se păstrează la tine; îl poți încărca pe alt telefon sau browser. Nu cuprinde contul din „Citim împreună” și nici baza aplicației de germană.'));
-      if (reia) { corp.replaceChildren(...sesiune()); return; }
+      if (reia) { corp.replaceChildren(...sesiune().filter(Boolean)); return; }
       corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza, perioada, k => { perioada = k; }, pornesteReluare),
         r.n ? h('div', { class: 'st-jos' }, h('button', { type: 'button', onclick: () => window.print() }, '🖨️ Tipărește'),
           h('button', { type: 'button', onclick: () => { if (confirm('Ștergi statisticile pentru ' + (r.e || app) + '? Nu se poate anula.')) { sterge(app); if (!(o.app || curent)) { const ramase = aplicatii(); app = ramase[0] ? ramase[0].app : app; } deseneaza(); } } }, 'Șterge statisticile')) : null, mut].filter(Boolean));

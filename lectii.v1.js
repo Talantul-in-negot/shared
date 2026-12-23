@@ -397,7 +397,7 @@
   }
 
   // playerul comun (shared/exercitii.v1.js); dacă pagina nu l-a încărcat încă, îl aduce acum
-  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=6';
+  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=7';
   function cuExercitii(body, fn) {
     if (window.Exercitii) return fn();
     const s = document.createElement('script'); s.src = EX_URL; s.onload = fn;
@@ -431,8 +431,10 @@
   }
 
   // test cu notă: fără verificare pe parcurs, notă de la 1 la 10 și corectare la final
-  function runTest(body, items, dinNou) {
-    cuExercitii(body, () => Exercitii.ruleaza(body, items, optEx({ mod: 'test', dinNou,
+  const CHEIE_TEST = KEY + ':test'; // testul neterminat, în sessionStorage: „Înapoi” sau un link din meniu nu îl mai șterge
+  const testInceput = () => window.Exercitii && Exercitii.inceput ? Exercitii.inceput(CHEIE_TEST) : null;
+  function runTest(body, items, dinNou, continua) {
+    cuExercitii(body, () => Exercitii.ruleaza(body, items, optEx({ mod: 'test', dinNou, pastreaza: CHEIE_TEST, continua,
       laFinal({ pct }) { window.FUN && FUN.result(pct); } })));
   }
 
@@ -453,7 +455,8 @@
   function themeQuestions(t, onlyUnproven) {
     const out = [];
     t.ls.forEach(l => (l.quiz || []).forEach((q, qi) => {
-      if (onlyUnproven && !(q.n || []).some(i => !isDone(notionState(l, i)))) return;
+      // nedovedită = legată de o noțiune și fără ultimul răspuns corect; declarația elevului e alt pas, nu cere încă o dată exercițiul
+      if (onlyUnproven && (!(q.n || []).length || S.ok[l.id + '#' + qi])) return;
       out.push(Object.assign({ key: l.id + '#' + qi, lessonId: l.id, sec: sectiune(l) }, q));
     }));
     return out;
@@ -486,7 +489,8 @@
         h('b', {}, `Noțiuni înțelese: ${c.ok} din ${c.total} (${c.pct}%)`),
         h('div', { class: 'bar' }, h('i', { style: `width:${c.pct}%` })),
         h('div', { class: 'muted', style: 'margin-top:8px' },
-          `✓ ${c.ok} înțelese · ⚠ ${c.weak} de repetat · ◐ ${c.wait} în curs / în așteptarea declarației · ○ ${c.new} neexersate`));
+          `✓ ${c.ok} înțelese · ⚠ ${c.weak} de repetat · ◐ ${c.wait} în curs / în așteptarea declarației · ○ ${c.new} neexersate`),
+        ...(all.length && !unp.length && c.ok < c.total ? [h('div', { class: 'fb ok', style: 'margin-top:8px' }, '✓ Ai răspuns corect la toate întrebările. Mai rămâne să apeși „Declar că am înțeles” la noțiunile de mai jos.')] : []));
       const go = items => { practice.replaceChildren(); runQuiz(practice, shuffle(items).slice(0, items.length), null, reimprospateaza); practice.scrollIntoView({ behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
       btns.replaceChildren(
         h('button', { class: 'btn', disabled: !all.length, onclick: () => go(shuffle(all).slice(0, 15)) }, '🎲 15 întrebări'),
@@ -574,11 +578,18 @@
     const wrong = pool.filter(q => S.wrong[q.key]);
     const body = h('div');
     const start = items => { body.replaceChildren(); runQuiz(body, shuffle(items).slice(0, 15), null); };
-    const test = () => { body.replaceChildren(); runTest(body, shuffle(pool).slice(0, 20), test); };
+    const test = () => {
+      const x = testInceput();
+      if (x && x.ans.some(v => v != null) && !confirm('Ai un test început. Îl lași și începi altul?')) return;
+      body.replaceChildren(); runTest(body, shuffle(pool).slice(0, 20), test);
+    };
+    const inceput = testInceput();
+    const continua = inceput && h('button', { class: 'btn', onclick: () => { const x = testInceput(); body.replaceChildren(); if (x) runTest(body, x.items, test, x); const q = body.querySelector('.q'); if (q) { q.tabIndex = -1; q.style.outline = 'none'; q.focus({ preventScroll: true }); } } },
+      `▶ Continuă testul (întrebarea ${inceput.i + 1} din ${inceput.items.length})`);
     render(h('h1', {}, 'Recapitulare mixtă'),
       h('p', { class: 'muted' }, `Întrebări din toate lecțiile (${pool.length} disponibile). Greșelile tale sunt reținute.`), body);
-    body.append(h('div', { class: 'row' },
-      h('button', { class: 'btn', onclick: () => start(pool) }, '🎲 15 întrebări aleatorii'),
+    body.append(h('div', { class: 'row' }, continua,
+      h('button', { class: 'btn' + (inceput ? ' ghost' : ''), onclick: () => start(pool) }, '🎲 15 întrebări aleatorii'),
       h('button', { class: 'btn ghost', disabled: !wrong.length, onclick: () => start(wrong) }, `🔁 Doar greșelile mele (${wrong.length})`),
       h('button', { class: 'btn ghost', disabled: !pool.some(q => S.studied[q.lessonId]), onclick: () => start(pool.filter(q => S.studied[q.lessonId])) }, '✓ Din lecțiile învățate'),
       h('button', { class: 'btn ghost', disabled: pool.length < 5, onclick: test }, '📝 Test cu notă (20 de întrebări)')));
@@ -603,7 +614,7 @@
       h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => {
         const alte = cfg.resetare || []; // celelalte chei ale materiei (puncte, statistici), dacă le dă
         if (!confirm(alte.length ? 'Ștergi tot progresul: lecții, puncte, insigne și statistici? Nu se poate anula.' : 'Ștergi tot progresul?')) return;
-        try { [KEY, ...alte].forEach(k => localStorage.removeItem(k)); } catch (e) { /* nimic de șters */ }
+        try { [KEY, ...alte].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem(CHEIE_TEST); } catch (e) { /* nimic de șters */ }
         location.reload();
       } }, 'Resetează progresul')));
   }

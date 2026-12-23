@@ -127,3 +127,48 @@ test('pagina temei: cifrele se schimbă după exerciții, și după „Reia gre�
   for (let i = 0; i < 2; i++) { apasa(d, /^Adevărat/); apasa(d, /Următoarea|rezultatul/); }
   assert.match(cifre(), /0 de repetat/);
 });
+
+// ---------- testul neterminat ----------
+const SET = [{ type: 'mcq', q: 'G1', options: ['a', 'b', 'c', 'd', 'e', 'f'], answer: 2 }, TF('G2'), { type: 'match', q: 'G3', pairs: [['1', 'x'], ['2', 'y'], ['3', 'z']] }];
+const variante = d => [...d.querySelectorAll('.opt')].map(b => b.textContent).join();
+test('testul: la întoarcere variantele rămân în aceeași ordine', () => {
+  const d = player(SET, { mod: 'test' }).document;
+  for (let k = 0; k < 6; k++) { const v = variante(d); apasa(d, /Înainte/); apasa(d, /Înapoi/); assert.equal(variante(d), v); }
+});
+test('testul păstrat se continuă de unde a rămas; după corectare se uită', () => {
+  const w = player(SET, { mod: 'test', pastreaza: 't' }), d = w.document;
+  apasa(d, /^c$/); const v = variante(d); apasa(d, /Înainte/); apasa(d, /Adevărat/); apasa(d, /Înainte/);
+  const x = w.Exercitii.inceput('t'); assert.equal(x.i, 2); assert.deepEqual([...x.ans], [2, true, null]);
+  const cutie = d.getElementById('x'); cutie.replaceChildren();
+  w.Exercitii.ruleaza(cutie, x.items, { mod: 'test', pastreaza: 't', continua: x });
+  assert.match(cutie.textContent, /Întrebarea 3 din 3/); apasa(d, /Înapoi/); apasa(d, /Înapoi/);
+  assert.equal(variante(d), v); assert.equal(d.querySelector('.sel').textContent, 'c');
+  apasa(d, /Înainte/); apasa(d, /Înainte/); apasa(d, /Termină/);
+  assert.match(cutie.textContent, /2 \/ 3/); assert.equal(w.Exercitii.inceput('t'), null);
+});
+test('testul păstrat: date stricate sau stocare blocată nu strică nimic', () => {
+  const w = player([TF('Q')], { mod: 'exersare' });
+  for (const s of ['{', 'null', '{"items":[]}', '{"items":[{"q":"a"}],"ans":[],"ordine":[null],"i":0}', '{"items":[{"q":"a"}],"ans":[null],"ordine":[null],"i":5}']) { w.sessionStorage.setItem('t', s); assert.equal(w.Exercitii.inceput('t'), null, s); }
+});
+test('lecții: „Înapoi” în timpul testului nu îl pierde', async () => {
+  const w = lectii('#/review'), d = w.document;
+  const testNou = () => { buton(d, /Test cu notă/).disabled = false; apasa(d, /Test cu notă/); }; // aici sunt doar 2 întrebări, butonul cere 5
+  testNou(); apasa(d, /Adevărat/); apasa(d, /Înainte/);
+  const mergi = async x => { w.location.hash = x; await new Promise(r => setTimeout(r, 30)); };
+  await mergi('#/glossary'); assert.equal(buton(d, /Termină/), undefined);
+  await mergi('#/review');
+  let intrebat = 0; w.confirm = () => { intrebat++; return false; }; testNou(); assert.equal(intrebat, 1); // un test nou nu îl șterge fără întrebare
+  apasa(d, /Continuă testul \(întrebarea 2 din 2\)/);
+  assert.match(d.getElementById('app').textContent, /Întrebarea 2 din 2/); assert.equal(buton(d, /Continuă testul/), undefined);
+  apasa(d, /Înapoi/); assert.equal(d.querySelector('.sel').textContent, 'Adevărat');
+});
+
+test('tema: „Ce n-am dovedit încă” scade cu fiecare răspuns corect, iar la zero trimite la declarație', () => {
+  const d1 = lectii('#/topic/t', JSON.stringify({ ok: { 'a#0': true }, wrong: {} })).document;
+  assert.ok(buton(d1, /dovedit încă \(1\)/));
+  const d2 = lectii('#/topic/t', JSON.stringify({ ok: { 'a#0': true, 'a#1': true } })).document;
+  assert.ok(buton(d2, /dovedit încă \(0\)/)); assert.match(d2.getElementById('app').textContent, /Mai rămâne să apeși „Declar că am înțeles”/);
+  const d3 = lectii('#/topic/t', JSON.stringify({ ok: { 'a#0': true, 'a#1': true }, notions: { 'a#0': true, 'a#1': true } })).document;
+  assert.doesNotMatch(d3.getElementById('app').textContent, /Mai rămâne să apeși/);
+  assert.ok(buton(lectii('#/topic/t').document, /dovedit încă \(2\)/));
+});

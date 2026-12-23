@@ -487,3 +487,69 @@ test('fereastra de statistici: Tab rămâne în ea, iar la închidere focusul re
   assert.match(d.activeElement.textContent, /Ultimele 7 zile/);
   d.querySelector('.st-x').click(); assert.equal(d.activeElement, b);
 });
+
+// ---------- fișierul de progres vine de oriunde ----------
+test('importul: un fișier meșterit nu poate aduce marcaje HTML sau valori de alt fel', () => {
+  curat();
+  const rau = '<img src=x onerror=alert(1)>', chei = o => S.importaProgres({ v: 1, de: 'talantul', chei: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, JSON.stringify(v)])) });
+  for (const [k, v] of [['best_Ana', rau], ['best', '90'], ['best_Ana', { a: 1 }], ['best_Ana', 1000], ['prof_Ana', { xp: rau }], ['prof_Ana', { daily: { d: { x: [rau] } } }], ['xp_Ana', { zile: { serie: rau } }], ['st_Ana', { k: { w: rau } }],
+    ['friends', { Ion: { x: rau } }], ['players', { length: 1 }], ['players', []], ['players', [1]], ['cur', 7], ['stat:ro', 'text'], ['rom6-v1', null]]) assert.equal(chei({ [k]: v }).ok, false, k + ' ' + JSON.stringify(v));
+  const bune = { best_Ana: 95, players: ['Ana', 'I <3 U'], cur: 'Ana', prof_Ana: { xp: 10, badges: ['first'], last: '2026-12-1', daily: { d: '', done: false, sc: 0 } }, st_Ana: { 'be|I ___ here': { b: 1, d: 2, w: 0, n: 1 } }, 'xp_Ana': { xp: 10 }, friends: { Ion: { x: 5, b: 1, d: '2026-12-1' } }, 'rom6-xp': { xp: 3 } };
+  assert.deepEqual(chei(bune), { ok: true, n: 8 });
+  assert.equal(chei({ best_Ana: rau, cur: 'Ana' }).n, 1); // restul fișierului se încarcă
+});
+
+// ---------- greșelile se pot rezolva din nou ----------
+const btnSt = (w, t) => [...w.document.querySelectorAll('.st-fond button')].find(b => b.textContent.includes(t));
+const GRILA = { type: 'mcq', q: 'Care pereche conține antonime?', options: ['glas - voce', '[[jilav]] - uscat', 'geam - <b>fereastră</b>'], answer: 1 };
+test('reluarea unei grile arată variantele, iar aplicația verifică alegerea', () => {
+  const w = pagina(); w.Statistici.start({ app: 'ro', eticheta: 'R' });
+  raspuns(w, GRILA, false, GRILA.options[1], GRILA.options[0]);
+  w.Statistici.deschide({ app: 'ro' }); btnSt(w, 'Reia greșelile').click();
+  const fer = w.document.querySelector('.st-fond');
+  assert.equal(fer.querySelectorAll('.st-var button').length, 3); assert.doesNotMatch(fer.textContent, /corect|null|undefined/i);
+  btnSt(w, 'glas').focus(); btnSt(w, 'glas').click();
+  assert.match(fer.textContent, /Răspunsul corect: jilav - uscat/); assert.doesNotMatch(fer.textContent, /null|undefined/);
+  assert.match(w.document.activeElement.textContent, /Mai departe/); // focusul nu rămâne pe un buton dezactivat
+  btnSt(w, 'Mai departe').click(); assert.match(fer.textContent, /0 știute, 1 de mai repetat/);
+});
+test('alegerea corectă la reluare amână greșeala; „Nu știu” nu', () => {
+  for (const [t, ok] of [['jilav', true], ['Nu știu', false]]) {
+    const w = pagina(); w.Statistici.start({ app: 'ro', eticheta: 'R' });
+    raspuns(w, GRILA, false, GRILA.options[1], GRILA.options[0]);
+    w.Statistici.deschide({ app: 'ro' }); btnSt(w, 'Reia greșelile').click(); btnSt(w, t).click();
+    const g = w.Statistici.rezumat('ro').deReluat[0];
+    assert.equal(g.r, ok); assert.equal(g.b, ok ? 1 : 0); assert.equal(w.Statistici.rezumat('ro').n, 1);
+  }
+});
+test('adevărat/fals se poate apăsa; la potrivire și grupare se văd listele, fără să dea răspunsul de gol', () => {
+  const w = pagina(); w.Statistici.start({ app: 'ro', eticheta: 'R' });
+  raspuns(w, { type: 'tf', q: 'Verbul e o parte de vorbire.', answer: true }, false, 'Adevărat', 'Fals');
+  w.Statistici.deschide({ app: 'ro' }); btnSt(w, 'Reia greșelile').click(); btnSt(w, 'Adevărat').click();
+  assert.match(w.document.querySelector('.st-fond').textContent, /Corect!/);
+  assert.deepEqual(S.variante({ type: 'match', pairs: [['x', 'c'], ['y', 'a'], ['z', 'b']] }), { l: ['x', 'y', 'z'], r: ['a', 'b', 'c'] });
+  assert.deepEqual(S.variante({ type: 'classify', items: [{ t: 'casă', c: 1 }], categories: ['verb', 'substantiv'], figure: 'f' }), { l: ['casă'], r: ['verb', 'substantiv'], f: 1 });
+  assert.equal(S.variante({ type: 'fill', q: 'x', answers: ['y'] }), null);
+});
+test('variante lungi, egale după tăiere, sau fără răspunsul corect printre ele: se văd, dar nu se apasă', () => {
+  const w = pagina(), lung = 'a'.repeat(200); w.Statistici.start({ app: 'ro', eticheta: 'R' });
+  raspuns(w, { type: 'mcq', q: 'Q', options: [lung + 'x', lung + 'y'], answer: 0 }, false, lung + 'x', lung + 'y');
+  w.Statistici.deschide({ app: 'ro' }); btnSt(w, 'Reia greșelile').click();
+  assert.equal(w.document.querySelector('.st-var'), null); assert.equal(w.document.querySelectorAll('.st-card li').length, 2); assert.ok(btnSt(w, 'Arată răspunsul'));
+});
+
+test('răspunsul corect în exerciții e o reluare reușită, cel mult una pe zi', () => {
+  curat();
+  const da = z => S.log('ro', { s: 'A', ok: true, q: 'Q', c: 'x' }, ziua(z)), scad = z => S.rezumat('ro', ziua(z)).scadente.length;
+  S.log('ro', { s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(10));
+  da(10); da(10); da(10);
+  assert.equal(scad(10), 0); assert.equal(scad(11), 1); assert.equal(S.rezumat('ro', ziua(10)).stapanite, 0);
+  da(11); assert.equal(scad(13), 0); assert.equal(scad(14), 1);
+  da(14); assert.equal(S.rezumat('ro', ziua(14)).stapanite, 1); assert.equal(scad(30), 0);
+  S.log('ro', { s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(20)); assert.equal(scad(20), 1);
+});
+test('„De reluat” nu numără greșelile stăpânite', () => {
+  const w = pagina();
+  w.localStorage.setItem('stat:ro', JSON.stringify({ e: 'R', n: 2, ok: 0, s: {}, z: {}, g: [{ k: 'a', q: 'A', c: '1', s: 'S', n: 1, t: 1, m: true, r: true, d: 0 }, { k: 'b', q: 'B', c: '2', s: 'S', n: 1, t: 1, d: 0 }] }));
+  w.Statistici.deschide({ app: 'ro' }); assert.ok(btnSt(w, 'De reluat (1)'));
+});

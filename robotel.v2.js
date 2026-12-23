@@ -233,7 +233,8 @@
      o: { norm, stem, stop, minLen (cuvinte mai lungi de atât), campuri: {t, l, x}, bonus(x, toks, at), sinonime }
      Încearcă și: (1) corectarea cuvintelor scrise greșit (cele care nu apar nicăieri, apropiate de un cuvânt din conținut),
      (2) sinonimele (grupuri de expresii echivalente, vezi Robotel.variante).
-     Întoarce { toks, hits } cu hits sortate (cel mai bun primul); fiecare hit e o copie a noțiunii + sc, idx. */
+     Întoarce { toks, hits } cu hits sortate (cel mai bun primul); fiecare hit e o copie a noțiunii + sc, idx,
+     inTitlu (cuvintele întrebării sunt în titlu, nu doar undeva în text). */
 
   // distanța Damerau-Levenshtein (inserare, ștergere, înlocuire, schimbare de două litere alăturate)
   function dist(a, b) {
@@ -281,16 +282,17 @@
     const at = (txt, k) => (' ' + (txt || '')).includes(' ' + k);
     const hits = [];
     const pass = relaxed => items.forEach((x, idx) => {
-      let matched = 0, sc = 0;
+      let matched = 0, sc = 0, titlu = 0;
       toks.forEach(k => {
         const a = at(x[f.t], k), b = at(x[f.l], k), c = at(x[f.x], k);
         if (a || b || c) matched++;
+        if (a) titlu++;
         sc += (a ? 4 : 0) + (b ? 2 : 0) + (c ? 1 : 0);
       });
       if (relaxed ? !toks.some(k => at(x[f.t], k) || at(x[f.l], k)) : matched < (toks.length <= 2 ? toks.length : Math.ceil(toks.length * 2 / 3)) || !sc) return;
       if (matched === toks.length) sc += 3;
       if (o.bonus) sc += o.bonus(x, toks, at) || 0;
-      hits.push(Object.assign({}, x, { sc, idx }));
+      hits.push(Object.assign({}, x, { sc, idx, inTitlu: titlu >= (toks.length <= 2 ? toks.length : Math.ceil(toks.length * 2 / 3)) }));
     });
     pass(false);
     if (!hits.length && toks.length > 1) pass(true);
@@ -478,8 +480,9 @@
     // cuvânt întreg, nu bucată de cuvânt: „adverb” nu e „verb”, „gazon” nu e „gaz”; la termenii scurți, pe care stem()
     // nu îi scurtează, se acceptă și o terminație românească („gazele”, „modului”)
     const TERMINATIE = /^(l|lui|ul|ului|uri|urile|urilor|ele|elor|le|lor|a|e|i|ii|ei|ea)$/;
-    const baza = w => stem(w).replace(/^(.{3,})[ae]$/, '$1'); // și la cuvintele scurte: „aria” = „arie”
-    const acelasi = (w, t) => baza(w) === baza(t) || (w.startsWith(t) && TERMINATIE.test(w.slice(t.length)));
+    const baza = w => stem(w).replace(/^(.{3,})[ae]$/, '$1').replace(/^(..+i)i$/, '$1'); // și la cuvintele scurte: „aria”, „arii” = „arie”
+    // cuvintele de legătură („are”, „ale”) se potrivesc doar cu ele însele: „câte ore are o zi” nu întreabă de „ar”
+    const acelasi = (w, t) => w === t || (!STOP.has(w) && (baza(w) === baza(t) || (w.startsWith(t) && TERMINATIE.test(w.slice(t.length)) && !(t.length < 3 && /^(ii|ea|ei|a|e)$/.test(w.slice(t.length))))));
     function glosarHit1(q) {
       const qs = words(q);
       const ok = g => { const t = words(g[0]); return t.length > 0 && t.every(x => qs.some(w => acelasi(w, x))); };
@@ -499,23 +502,26 @@
       }, 80);
       if (innerWidth < 700) close();
     }
-    function kbCard(x, big) {
+    function kbCard(x, big, sigur = big) {
       const r = x.raw;
       return h('div', { class: 'helper-card' }, r.kind ? h('div', { class: 'helper-kind' }, r.kind) : null, h('b', {}, r.term),
         h('p', {}, big ? cut(r.text, 320) : cut(r.text, 120)),
-        r.buton === false ? null : h('button', { type: 'button', class: 'btn sec', onclick: () => arata(r) }, big ? '📍 Du-mă la răspuns' : 'Vezi în aplicație →')); // buton:false = conținut de citit aici, nu un loc din pagină
+        r.buton === false ? null : h('button', { type: 'button', class: 'btn sec', onclick: () => arata(r) }, sigur ? '📍 Du-mă la răspuns' : 'Vezi în aplicație →')); // buton:false = conținut de citit aici, nu un loc din pagină
     }
     function raspunsImplicit(q) {
       const n = norm(q);
       const faq = cfg.faq.find(f => f[0].test(n));
       const hit = glosarHit(q);
       const noduri = [];
+      let slab = false; // cuvintele apar doar în textul unei lecții: o arătăm, dar nu ca răspuns (la textele fără loc în pagină, de ex. versete, textul e chiar răspunsul)
       if (hit) noduri.push(card(hit[3], hit));
       else if (faq) noduri.push(card(faq[2], ['', faq[1]]));
       else {
         const r = cauta(kb(), q, { bonus: x => x.sub ? 1 : 0 }); // subsecțiunile (h3) sunt mai precise
         if (r.hits.length) {
-          noduri.push(kbCard(r.hits[0], true));
+          slab = !r.hits[0].inTitlu && r.hits[0].raw.buton !== false;
+          if (slab) noduri.push(h('p', { class: 'helper-kind' }, 'Nu am un răspuns exact, dar cuvintele apar aici:'));
+          noduri.push(kbCard(r.hits[0], true, !slab));
           const more = vezisi(r.hits, 2, (a, b) => a.raw === b.raw || !!(a.raw.el && b.raw.el && (a.raw.el === b.raw.el || a.raw.el.contains(b.raw.el) || b.raw.el.contains(a.raw.el)))); // elementele din pagină se compară pe el; cunoștințele fără el (text pur) pe identitate
           if (more.length) noduri.push(h('p', { class: 'helper-kind' }, 'Vezi și:'), ...more.map(x => kbCard(x, false)));
         }
@@ -527,7 +533,7 @@
         const sug = voiaiSa(cand, q) || (sugLista.length ? voiaiSa(null, q, sugLista) : null);
         noduri.push(h('div', { class: 'helper-card' }, h('p', {}, cfg.negasit)), ...(sug ? [sug] : []));
       }
-      return { noduri, gasit };
+      return { noduri, gasit: slab ? null : gasit }; // null: robotul nu se bucură și nici nu se întristează
     }
 
     R.implicit = raspunsImplicit; // aplicația poate trata întâi cazurile ei și lăsa restul răspunsului implicit (glosar, întrebări frecvente, cunoștințe)
@@ -547,6 +553,7 @@
       if (input) input.value = q;
       say(q, r.noduri || []);
       if (typeof r.gasit === 'boolean') react(r.gasit ? 'happy' : 'worry'); // reacția robotului, la fel în toate aplicațiile
+      else if (r.gasit === null) react('ok'); // răspuns nesigur: nu rămâne bucuros de la întrebarea dinainte
       if (cfg.laRaspuns) cfg.laRaspuns(!!r.gasit, q);
     }
     function drawChips() {

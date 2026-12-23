@@ -168,6 +168,8 @@ Exercitii.intrebare(q, optiuni, (ok, valoare) => { … });        // o singură 
 
 Opțiuni: `rich(text)` (cum se desenează textul, de ex. HTML sau formule), `plain`, `acelasiRaspuns(scris, corect, q)` (regula proprie de comparare la completare), `indiciu`, `figura(q)`, `laRaspuns(q, ok, mod)`, `laFinal(rezultat, cutie)`, `texte` (vezi `TEXTE`).
 
+Testul neterminat: cu `pastreaza: 'cheie'` rămâne în `sessionStorage` (cât fila), iar `Exercitii.inceput('cheie')` îl întoarce ca să fie continuat cu `ruleaza(container, x.items, { mod: 'test', pastreaza: 'cheie', continua: x })`. Lecțiile îl folosesc la „Test cu notă”.
+
 Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod }`) și `exercitii:final` (`{ right, total, pct, nota, mod }`).
 
 Teste: `node --test tests/exercitii.test.js` (ce e corect la fiecare tip, nota). În browser: `matematica/tests/e2e.browser.js` și `romana/tests/e2e.browser.js` rezolvă prin interfață toate seturile.
@@ -243,4 +245,5 @@ Teste: `node --test tests/recompense.test.js`.
 ## Teste
 
 - `npm install` (o dată, aduce jsdom) apoi `npm test` (adică `node --test`, care găsește și testele `.js`, și pe cele `.mjs`).
+- `.github/workflows/pages.yml` rulează testele la fiecare push și publică numai dacă trec. Cere în GitHub: Settings → Pages → Source: „GitHub Actions”.
 - `tests/pagina.mjs` încarcă un `index.html` într-un browser simulat (jsdom), cu modulele comune luate din acest folder, ca aplicațiile fără build (`ro`, `engleza`) să-și testeze exercițiile, verificarea răspunsurilor și progresul: `node --test tests/*.test.mjs` în folderul aplicației (depozitele trebuie să stea alături).

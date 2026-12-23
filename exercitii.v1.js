@@ -16,7 +16,8 @@
  *
  * Opțiuni (toate opționale): h, rich(text), plain(text), shuffle(lista), acelasiRaspuns(scris, corect, q),
  *   indiciu (textul de sub câmpul de completare), figura(q), laRaspuns(q, ok, mod), laFinal(rezultat, cutie),
- *   dinNou() (butonul „Test nou”), texte: { … } (vezi TEXTE).
+ *   dinNou() (butonul „Test nou”), pastreaza: 'cheie' (testul neterminat rămâne în fila aceasta, și după reîncărcare), texte: { … } (vezi TEXTE).
+ * Testul păstrat: Exercitii.inceput(cheie) → { items, i, … } sau null; se continuă cu ruleaza(container, inceput.items, { mod: 'test', pastreaza: cheie, continua: inceput }).
  * Evenimente pe document (pentru recompense, statistici): 'exercitii:raspuns' { q, ok, mod, sol (răspunsul corect, text), dat (răspunsul dat, text) } și
  *   'exercitii:final' { right, total, pct, nota, mod }. */
 (function () {
@@ -207,13 +208,27 @@
     step();
   }
 
+  // testul neterminat, în sessionStorage: ține cât fila; fără stocare, testul merge ca înainte
+  const uita = cheie => { try { sessionStorage.removeItem(cheie); } catch (e) { /* nimic */ } };
+  function inceput(cheie) {
+    try {
+      const x = JSON.parse(sessionStorage.getItem(cheie)), n = x.items.length;
+      return n && x.items.every(q => q && q.q) && x.ans.length === n && x.ordine.length === n && x.i >= 0 && x.i < n ? x : null;
+    } catch (e) { return null; }
+  }
+
   function test(box, items, c) {
-    const ans = new Array(items.length).fill(null);
-    let i = 0;
+    const de = c.continua || {};
+    const ans = de.ans || new Array(items.length).fill(null);
+    const ordine = de.ordine || new Array(items.length).fill(null); // cum au fost amestecate variantele fiecărei întrebări: la întoarcere rămân la fel
+    let i = de.i || 0;
+    const tine = () => { if (c.pastreaza) try { sessionStorage.setItem(c.pastreaza, JSON.stringify({ items, ans, ordine, i })); } catch (e) { /* fără stocare */ } };
+    const lista = Object.assign({}, c, { shuffle: a => { const o = ordine[i] || (ordine[i] = c.shuffle(a.map((_, k) => k))); return o.map(k => a[k]); } });
     const show = () => cuFocus(box, arata);
     function arata() {
       const q = items[i], holder = c.h('div');
-      UI[q.type] ? UI[q.type](q, holder, c, v => { ans[i] = v; }, true, ans[i]) : UI.mcq(q, holder, c, v => { ans[i] = v; }, true, ans[i]);
+      (UI[q.type] || UI.mcq)(q, holder, lista, v => { ans[i] = v; tine(); }, true, ans[i]);
+      tine();
       const last = i === items.length - 1;
       box.replaceChildren(
         c.h('div', { class: 'muted' }, c.T.intrebarea(i + 1, items.length)),
@@ -230,6 +245,7 @@
       box.scrollIntoView && box.scrollIntoView({ block: 'start' });
     }
     function corectare() {
+      if (c.pastreaza) uita(c.pastreaza);
       const oks = items.map((q, k) => corect(q, ans[k], c.acelasiRaspuns));
       items.forEach((q, k) => { c.laRaspuns && c.laRaspuns(q, oks[k], 'test'); anunta('raspuns', { q, ok: oks[k], mod: 'test', sol: solutie(q, c.T), dat: textRaspuns(q, ans[k], c.T) }); });
       const right = oks.filter(Boolean).length, n = nota(right, items.length);
@@ -263,5 +279,5 @@
       '[data-theme=dark] .ex-da{color:#8ce99a}[data-theme=dark] .ex-nu{color:#ffa8a8}'));
   }
 
-  window.Exercitii = { v: 1, ruleaza, intrebare, corect, solutie, textRaspuns, nota, norm, TEXTE };
+  window.Exercitii = { v: 1, ruleaza, inceput, intrebare, corect, solutie, textRaspuns, nota, norm, TEXTE };
 })();
