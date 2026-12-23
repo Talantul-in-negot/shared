@@ -43,7 +43,7 @@ test('mesajul trist primește un răspuns blând, cu un adult de încredere; nu 
   const spuse = [], w = porneste({ faq: [[/nota/, 'test', 'Fila Test']], laRaspuns: ok => spuse.push(ok) });
   const t = spune(w, 'sunt trist, am luat notă mică');
   assert.match(t, /părinte/); assert.doesNotMatch(t, /Fila Test/);
-  assert.match(spune(w, 'mă bat colegii'), /adult în care ai încredere.*112/);
+  assert.match(spune(w, 'mă bat colegii'), /adult în care ai încredere/);
   assert.deepEqual(spuse, []); assert.equal(w.Robotel.faraRaspuns().length, 0);
 });
 

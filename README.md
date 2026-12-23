@@ -104,7 +104,7 @@ Cu `nesigur: true` (`romana`, `matematica`), dacă primul rezultat are `inTitlu:
 
 Scopul lui, la fel în toate aplicațiile: ajută elevul să facă pasul următor. Explică o noțiune, dă un indiciu, arată ce e de repetat. Nu face tema și spune că e un program, nu o persoană.
 
-`ask()` recunoaște întâi întrebările de fiecare zi (`INTENTII`: „ce poți să faci?”, „ajutor”, „nu înțeleg”, „mulțumesc”, „cum mut progresul?”…), doar când sunt toată întrebarea, nu și când un cuvânt din ele apare într-o întrebare despre lecție. Restul merge la aplicație. La un mesaj trist sau de pericol răspunde blând, cu un adult de încredere (și 112, la pericol); mesajul nu se notează nicăieri.
+`ask()` recunoaște întâi întrebările de fiecare zi (`INTENTII`: „ce poți să faci?”, „ajutor”, „nu înțeleg”, „mulțumesc”, „cum mut progresul?”…), doar când sunt toată întrebarea, nu și când un cuvânt din ele apare într-o întrebare despre lecție. Restul merge la aplicație. La un mesaj trist sau de pericol răspunde blând, cu un adult de încredere; mesajul nu se notează nicăieri.
 
 - **„Ce fac acum?”** propune un pas: testul neterminat (rang 1), greșelile de repetat azi (2), secțiunea sub 80% (3), ce propune aplicația (4).
 - **„Dă-mi un indiciu”** merge la întrebarea deschisă: întâi regula, apoi un sfat, apoi o variantă de tăiat. Răspunsul e acoperit cu „…” oriunde apare în regulă (`Robotel.ascunde`). Explicația vine numai după ce elevul a răspuns. **La test nu dă indicii.**
