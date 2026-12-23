@@ -12,7 +12,8 @@ const SHARED = path.resolve(import.meta.dirname, '..');
 const URL_SHARED = /<script src="https:\/\/talantul-in-negot\.github\.io\/shared\/([^"?]+)(?:\?[^"]*)?"><\/script>/g;
 
 export function deschide(fisierHtml, { ganci = [], stocare = {}, url = 'https://talantul-in-negot.github.io/app/' } = {}) {
-  let html = fs.readFileSync(fisierHtml, 'utf8');
+  // pe Windows git scoate fișierul cu CRLF; ancorele din teste sunt scrise cu LF
+  let html = fs.readFileSync(fisierHtml, 'utf8').replace(/\r\n/g, '\n');
   html = html.replace(URL_SHARED, (_, nume) => {
     const cod = fs.readFileSync(path.join(SHARED, nume), 'utf8').replace(/<\/script/gi, '<\\/script');
     return `<script>${cod}</script>`;
