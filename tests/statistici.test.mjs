@@ -553,3 +553,18 @@ test('„De reluat” nu numără greșelile stăpânite', () => {
   w.localStorage.setItem('stat:ro', JSON.stringify({ e: 'R', n: 2, ok: 0, s: {}, z: {}, g: [{ k: 'a', q: 'A', c: '1', s: 'S', n: 1, t: 1, m: true, r: true, d: 0 }, { k: 'b', q: 'B', c: '2', s: 'S', n: 1, t: 1, d: 0 }] }));
   w.Statistici.deschide({ app: 'ro' }); assert.ok(btnSt(w, 'De reluat (1)'));
 });
+
+test('seria pentru grafic: zile, săptămâni de luni și luni, cu cele goale la locul lor; și peste schimbarea orei', () => {
+  const d = { z: { '2026-10-24': [4, 2], '2026-10-26': [10, 8], '2026-11-01': [2, 1], '2026-09-30': [5, 5] } }, now = new Date(2026, 10, 1, 12);
+  const zile = S.serie(d, 'zile', now); assert.equal(zile.length, 14); assert.deepEqual([zile[13].n, zile[7].n, zile[5].n, zile[6].n], [2, 10, 4, 0]);
+  const sapt = S.serie(d, 'sapt', now); assert.equal(sapt.length, 13); assert.ok(sapt.every(x => x.de.getDay() === 1)); assert.deepEqual([sapt[12].n, sapt[12].ok, sapt[11].n], [12, 9, 4]);
+  const luni = S.serie(d, 'luni', now); assert.equal(luni.length, 12); assert.deepEqual(luni.slice(-3).map(x => x.n), [5, 14, 2]);
+  assert.deepEqual(S.vederi(d, now), ['zile', 'sapt']); assert.deepEqual(S.vederi({ z: {} }, now), []);
+  assert.deepEqual(S.vederi({ z: { '2026-01-01': [1, 1] } }, now), ['zile', 'sapt', 'luni']);
+});
+
+test('comparația cu săptămâna trecută apare doar cu destule răspunsuri', () => {
+  const now = new Date(2026, 10, 14, 12);
+  assert.deepEqual(S.comparatie({ z: { '2026-11-14': [10, 8], '2026-11-07': [20, 10] } }, now), { acum: 80, inainte: 50 });
+  assert.equal(S.comparatie({ z: { '2026-11-14': [10, 8], '2026-11-07': [3, 0] } }, now), null);
+});

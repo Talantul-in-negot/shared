@@ -100,6 +100,35 @@ Ordinea: întrebări frecvente → rezultatul căutării (doar dacă scorul e �
 
 Cu `nesigur: true` (`romana`, `matematica`), dacă primul rezultat are `inTitlu: false` (îl pune `Robotel.cauta` când cuvintele apar doar în text), eticheta devine „Nu am un răspuns exact, dar cuvintele apar aici:”, cardul e cel mic, iar `gasit` e `null`: robotul nu se bucură și nici nu se întristează.
 
+### Robotul ca ghid
+
+Scopul lui, la fel în toate aplicațiile: ajută elevul să facă pasul următor. Explică o noțiune, dă un indiciu, arată ce e de repetat. Nu face tema și spune că e un program, nu o persoană.
+
+`ask()` recunoaște întâi întrebările de fiecare zi (`INTENTII`: „ce poți să faci?”, „ajutor”, „nu înțeleg”, „mulțumesc”, „cum mut progresul?”…), doar când sunt toată întrebarea, nu și când un cuvânt din ele apare într-o întrebare despre lecție. Restul merge la aplicație. La un mesaj trist sau de pericol răspunde blând, cu un adult de încredere și Telefonul Copilului (116 111); mesajul nu se notează nicăieri.
+
+- **„Ce fac acum?”** propune un pas: testul neterminat (rang 1), greșelile de repetat azi (2), secțiunea sub 80% (3), ce propune aplicația (4).
+- **„Dă-mi un indiciu”** merge la întrebarea deschisă: întâi regula, apoi un sfat, apoi o variantă de tăiat. Răspunsul e acoperit cu „…” oriunde apare în regulă (`Robotel.ascunde`). Explicația vine numai după ce elevul a răspuns. **La test nu dă indicii.**
+- **După două greșeli la rând**, la exersare, se oferă să arate regula. După „Nu acum” tace 10 răspunsuri.
+- **Altă materie:** când aplicația nu știe răspunsul, dar cuvintele țin de alta (`MATERII`), arată un link spre ea.
+- **Întrebările fără răspuns** rămân doar pe dispozitiv (`robotel:fara-raspuns`, cel mult 100; nu intră în „Salvează progresul”). Le vezi scriind robotului „Întrebări fără răspuns”.
+
+Ce poate da aplicația în `init`, totul opțional:
+
+| câmp | ce face |
+|---|---|
+| `pasi: () => [{ rang, text, buton, mergi }]` | propunerile ei pentru „Ce fac acum?” |
+| `exerseaza: secțiune => funcție sau null` | deschide exercițiile unei secțiuni din statistici |
+| `indiciu: q => ({ titlu, text, simplu, loc })` | regula de care ține o întrebare (altfel `q.indiciu`); `simplu` = textul fără marcaje |
+| `desen: text => nod` | cum se desenează regula și explicația (formule, HTML) |
+| `pot`, `progres`, `sterge` | textele ei: ce știe, cum se mută progresul, cum se șterge |
+| `aplicatiaIntai: true` | întâi răspunsul aplicației (`germana`: „bună ziua” e și un cuvânt de tradus) |
+| `indicii: true` | are exerciții proprii și cheamă `Robotel.intrebare({ q, mod, nod })` și `Robotel.raspuns({ q, ok, mod })` (`engleza`) |
+| `app` | numele aplicației, când nu pornește `Statistici` |
+
+În aplicațiile de lecții, primele trei vin gata din `Lectii.pasi`, `Lectii.exerseaza` și `Lectii.regula`.
+
+Teste: `node --test tests/ghid.test.mjs`.
+
 ### Comune, fără cod în aplicații
 
 - **Reacția robotului:** după fiecare răspuns care întoarce `gasit` (true/false), `ask()` pune singur robotul pe `happy` / `worry`. `laRaspuns: (gasit, q) => …` e cârligul aplicației pentru animațiile ei (de ex. mascota 2D).
@@ -172,7 +201,7 @@ Opțiuni: `rich(text)` (cum se desenează textul, de ex. HTML sau formule), `pla
 
 Testul neterminat: cu `pastreaza: 'cheie'` rămâne în `sessionStorage` (cât fila), iar `Exercitii.inceput('cheie')` îl întoarce ca să fie continuat cu `ruleaza(container, x.items, { mod: 'test', pastreaza: 'cheie', continua: x })`. Lecțiile îl folosesc la „Test cu notă”.
 
-Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod }`) și `exercitii:final` (`{ right, total, pct, nota, mod }`).
+Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod }`) și `exercitii:final` (`{ right, total, pct, nota, mod }`). Pentru robotel: `exercitii:intrebare` (`{ q, mod, nod }`), la fiecare întrebare arătată.
 
 Teste: `node --test tests/exercitii.test.js` (ce e corect la fiecare tip, nota). În browser: `matematica/tests/e2e.browser.js` și `romana/tests/e2e.browser.js` rezolvă prin interfață toate seturile.
 

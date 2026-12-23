@@ -16,7 +16,7 @@
     important: '★ Repere · ', dinExercitii: ' · din exercițiile manualului, nu din Repere', dinExercitiiScurt: ' · din exerciții',
     suport: 'Text-suport: ', indiciu: '', subsolFisa: '',
   };
-  window.Lectii = { v: 1, start };
+  window.Lectii = { v: 1, start, pasi: () => [], exerseaza: () => null, regula: () => null }; // ultimele trei, pentru robotel; start() le umple
   function start(cfg) {
   const T = Object.assign({}, TEXTE, cfg.texte || {});
   const D = window.DATA || { units: [] };
@@ -397,7 +397,7 @@
   }
 
   // playerul comun (shared/exercitii.v1.js); dacă pagina nu l-a încărcat încă, îl aduce acum
-  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=7';
+  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=8';
   function cuExercitii(body, fn) {
     if (window.Exercitii) return fn();
     const s = document.createElement('script'); s.src = EX_URL; s.onload = fn;
@@ -618,6 +618,26 @@
         location.reload();
       } }, 'Resetează progresul')));
   }
+
+  // ---------- pentru robotel (vezi pasi, exerseaza și indiciu din robotel.v2.js) ----------
+  const du = adresa => () => { if (location.hash === adresa) window.dispatchEvent(new Event('hashchange')); else location.hash = adresa; };
+  // „Ce fac acum?”: testul neterminat; altfel prima lecție neînvățată de după ultima învățată
+  Lectii.pasi = () => {
+    const x = testInceput(), ls = allLessons().filter(hasPractice), ultima = ls.reduce((m, l, i) => S.studied[l.id] ? i : m, -1);
+    const l = ls.slice(ultima + 1).find(y => !S.studied[y.id]) || ls.find(y => !S.studied[y.id]);
+    return [x && { rang: 1, text: 'Ai un test neterminat: ești la întrebarea ' + (x.i + 1) + ' din ' + x.items.length + '.', buton: '▶ Mergi la test', mergi: du('#/review') },
+      l && { rang: 4, text: (ultima < 0 ? 'Începe cu lecția „' : 'Următoarea lecție: „') + l.title + '”.', buton: '📘 Deschide lecția', mergi: du('#/l/' + l.id + '/theory') }];
+  };
+  // exercițiile unei secțiuni din statistici (numele păstrat acolo e tăiat la 60 de semne)
+  Lectii.exerseaza = nume => {
+    const l = allLessons().find(y => (y.quiz || []).length && (window.Statistici ? Statistici.taie(sectiune(y), 60) : sectiune(y)) === nume);
+    return l ? du('#/l/' + l.id + '/quiz') : null;
+  };
+  // noțiunea de care ține o întrebare
+  Lectii.regula = q => {
+    const l = findLesson(q.lessonId), t = l && (l.theory || [])[(q.n || [])[0]];
+    return t ? { titlu: t.termM || t.term, text: t.textM || t.text, simplu: t.text, loc: 'Regula · ' + sectiune(l) } : null;
+  };
 
   // ce primesc paginile proprii ale materiei (cfg.rute, cfg.butoaneAcasa)
   const X = { h, rich, plain, render, runQuiz, norm, S, save, schimba, D };

@@ -174,7 +174,9 @@
       fb.replaceChildren(...[ok ? c.T.corect : c.T.gresit + (sol ? c.T.raspuns : ''), !ok && sol ? c.rich(sol) : null, q.why ? c.h('small', {}, c.rich(q.whyM || q.why)) : null].filter(Boolean));
       c.dupaFb && c.dupaFb(ok);
     }, false);
-    return [c.h('div', { class: 'q' }, c.rich(q.qM || q.q)), ...[c.figura(q)].filter(Boolean), holder, fb];
+    const nod = c.h('div', { class: 'q' }, c.rich(q.qM || q.q));
+    anunta('intrebare', { q, mod: 'exersare', nod }); // robotelul știe la ce lucrează elevul („Dă-mi un indiciu”)
+    return [nod, ...[c.figura(q)].filter(Boolean), holder, fb];
   }
 
   function ruleaza(body, items, optiuni) {
@@ -229,11 +231,12 @@
       const q = items[i], holder = c.h('div');
       (UI[q.type] || UI.mcq)(q, holder, lista, v => { ans[i] = v; tine(); }, true, ans[i]);
       tine();
-      const last = i === items.length - 1;
+      const last = i === items.length - 1, nod = c.h('div', { class: 'q' }, c.rich(q.qM || q.q));
+      anunta('intrebare', { q, mod: 'test', nod }); // la test robotelul nu dă indicii
       box.replaceChildren(
         c.h('div', { class: 'muted' }, c.T.intrebarea(i + 1, items.length)),
         c.h('div', { class: 'prog' }, c.h('i', { style: `width:${100 * i / items.length}%` })),
-        c.h('div', { class: 'q' }, c.rich(q.qM || q.q)), ...[c.figura(q)].filter(Boolean), holder,
+        nod, ...[c.figura(q)].filter(Boolean), holder,
         c.h('div', { class: 'row', style: 'margin-top:12px' },
           c.h('button', { class: 'btn ghost', disabled: i === 0, onclick: () => { i--; show(); } }, c.T.inapoi),
           last ? c.h('button', { class: 'btn', onclick: end }, c.T.termina) : c.h('button', { class: 'btn', onclick: () => { i++; show(); } }, c.T.inainte)));
