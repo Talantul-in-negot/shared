@@ -595,3 +595,21 @@ test('planul pentru test se mută odată cu progresul', () => {
   curat(); mem['plan:matematica'] = '{"t":"2026-12-25"}'; mem.altceva = '1';
   const o = S.exportaProgres(); assert.deepEqual(Object.keys(o.chei), ['plan:matematica']); curat(); assert.equal(S.importaProgres(o).ok, true); assert.equal(mem['plan:matematica'], '{"t":"2026-12-25"}');
 });
+
+test('verificarea târzie: o greșeală stăpânită mai e întrebată o dată, după 21 de zile', () => {
+  const ia = () => S.rezumat('ro', ziua(1)).deReluat[0].k, sc = d => S.rezumat('ro', d).scadente.length, luna = z => new Date(ziua(14).getFullYear(), ziua(14).getMonth(), z, 12);
+  const pana = () => { curat(); S.log('ro', { e: 'R', s: 'A', ok: false, q: 'Q', c: 'x' }, ziua(10)); [10, 11, 14].forEach(z => S.reluare('ro', ia(), true, ziua(z))); };
+  pana(); assert.equal(S.rezumat('ro', luna(20)).stapanite, 1); assert.equal(sc(luna(34)), 0); assert.equal(sc(luna(35)), 1);
+  S.reluare('ro', ia(), true, luna(35)); assert.equal(sc(luna(200)), 0); assert.equal(S.rezumat('ro', luna(200)).stapanite, 1); // o știe: gata
+  pana(); S.reluare('ro', ia(), false, luna(35)); assert.equal(S.rezumat('ro', luna(35)).stapanite, 0); assert.equal(sc(luna(36)), 1); // nu o mai știe: de la capăt
+  pana(); S.log('ro', { s: 'A', ok: true, q: 'Q', c: 'x' }, luna(20)); assert.equal(sc(luna(35)), 1); // răspunsă corect mai devreme: verificarea rămâne
+  S.log('ro', { s: 'A', ok: true, q: 'Q', c: 'x' }, luna(36)); assert.equal(sc(luna(200)), 0); // și răspunsul din exerciții ține loc de verificare
+});
+test('verificarea târzie: ecranul spune „O mai știi?”, iar rezultatele simulărilor intră în progresul salvat', () => {
+  const w = pagina(), g = { k: 'a', q: 'A', c: '1', s: 'S', n: 1, t: 1, m: true, r: true, b: 3, d: 5 };
+  w.localStorage.setItem('stat:ro', JSON.stringify({ e: 'R', n: 1, ok: 0, s: {}, z: {}, g: [g] })); w.localStorage.setItem('sim:ro', '{"l":[]}');
+  w.Statistici.deschide({ app: 'ro', reia: true }); assert.match(w.document.querySelector('.st-corp').textContent, /O mai știi\? · 1 din 1/);
+  assert.ok('sim:ro' in w.Statistici.exportaProgres().chei);
+  w.localStorage.setItem('stat:ro', JSON.stringify({ e: 'R', n: 1, ok: 0, s: {}, z: {}, g: [Object.assign({}, g, { d: Date.now() + 5 * 864e5 })] }));
+  w.Statistici.deschide({ app: 'ro' }); assert.match(w.document.querySelector('.st-corp').textContent, /Toate greșelile sunt stăpânite.*Verificăm dacă le mai știi/);
+});

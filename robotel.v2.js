@@ -392,6 +392,8 @@
     // „întreabă-mă tu”, „ascultă-mă la verb”: robotelul pune întrebări în fereastra lui (antrenor.v1.js); fără antrenor, ca „vreau să exersez”
     ['intreaba', new RegExp('^(?:mai |hai |te rog )*(?:(?:intreaba|testeaza|verifica|asculta|examineaza) ma(?: tu| si| ceva| iar)*|(?:pune mi|da mi|vreau|inca|alte)(?: inca| alte)?(?: \\d+| cinci| zece| cateva| niste| o)? intrebar(?:i|e)|continua intrebarile)' + DESPRE + POLITE)],
     ['greseala', /^(dar |si |explica mi |arata mi |nu inteleg |spune mi )?((de ce|unde|cu ce|ce|cum) (e|este|am|era|a fost) (asta |aici |raspunsul (meu )?)?gresit[ao]?( (eu|aici|asta|la (asta|aceasta|intrebarea asta|exercitiul asta)))*|de ce nu (e|este|era) (asta |raspunsul (meu )?)?(bine|bun|corect)( (asta|aici|raspunsul( meu)?|cum am scris|ce am scris))*|(care (e|este) |ce )?greseala (mea|asta|am facut))( robotel\w*)?$/],
+    // „Evaluarea Națională”, „când e evaluarea națională”, „fă-mi o simulare” (antrenor.v1.js, în aplicațiile cu cfg.evaluare)
+    ['evaluare', new RegExp('\\bevaluar(?:e|ea|ii) nationala\\b|^' + VREAU + '(?:(?:hai )?(?:sa )?(?:fac|facem|incep|dau) )?(?:o )?simulare(?: scurta| de \\d+ (?:de )?minute)?' + POLITE)],
     // „am test vineri la fracții”, „fă-mi un plan pentru test”, „planul meu” (antrenor.v1.js)
     ['plan', new RegExp('^(?!.*\\b(?:ce (?:e|este|inseamna)|cum (?:e|este|fac|incep|dau)|unde|cate|cat)\\b)(?!.*\\b(?:nota|terminat|picat) )(?:.*\\b(?:am|avem|voi avea|vom avea|o sa (?:am|avem)|urmeaza|vine)' + CAND + '(?: un| o| si| iar| mare| importanta?)*' + CAND + ' (?:test|testul|lucrare|lucrarea|evaluare|evaluarea|teza|extemporal|examen|verificare|interviu|interviul)\\b|(?=.*\\b' + CAND.slice(4, -2) + ')(?:.*\\b)?(?:dau|dam|dam un) (?:un |o )?(?:test|lucrare|teza|extemporal|examen)\\b)')],
     ['plan', /^(arata |vezi |care (e |este )|fa |vreau |sterge |anuleaza |opreste )?(mi )?(un )?planul?( meu| de (invatare|invatat|studiu)| pentru (un |o )?(test\w*|lucrare|teza))?$|^(fa mi|vreau|ajuta ma|cum)\b.*\b(plan|invat|pregatesc|pregatire)\b.*\b(pentru|la) (un |o )?(test\w*|lucrare\w*|teza|evaluare\w*|extemporal\w*|interviu\w*)\b|^(nu mai am (test|lucrare|teza)|renunt la plan|cand (am|e|este|dau) test(ul)?)$/],
@@ -1003,7 +1005,7 @@
             joc || acumBtn ? cardul(h('p', {}, obosit ? 'Când te întorci, începem cu ceva scurt:' : joc ? 'Cinci întrebări, cam două minute. Câte nimerești?' : 'Un singur pas mic:'), joc ? intreaba('Întreabă-mă tu') : null, acumBtn) : null].filter(Boolean), gasit: null };
         }
         case 'intreaba': return (antrenor && antrenor.raspunde(ce, q, despreCe(ce, q) || (/ (asta|aceasta)$/.test(norm(q)) && TEMA ? TEMA.nume : null))) || continua('exercitiu', q);
-        case 'plan': return antrenor ? antrenor.raspunde(ce, q) : null;
+        case 'plan': case 'evaluare': return antrenor ? antrenor.raspunde(ce, q) : null;
         case 'greseala': {
           if ((curenta() || {}).test) return laIntrebare();
           const x = ultimaGresita(), e = x ? explicatie(x) : [], s = stat();
@@ -1060,7 +1062,7 @@
     antrenor = window.Antrenor ? window.Antrenor.leaga(R, { h, cfg, cardul, actiune, intreaba, deseneaza, curenta, indiciu, definitie, stie, cardMaterie, stat, appStat, locul, open, react, say, ask }) : null;
     if (antrenor) setTimeout(() => {
       if (!pop.hidden || oferta || (curenta() || {}).test) return;
-      const a = antrenor.amintire(); if (a) propune(a.text, a.buton, () => ask('Planul meu'));
+      const a = antrenor.amintire(); if (a) propune(a.text, a.buton, () => ask(a.intreaba || 'Planul meu'));
     }, 1500);
 
     // ---------- citit cu voce tare ----------
@@ -1112,7 +1114,7 @@
       // („încă un exemplu” după un cuvânt ține tot de discuție; „exemplu” singur poate fi cuvântul de tradus)
       const continuare = cuTeme && !!TEMA && /^(exemplu|exercitiu|simplu|intreaba)$/.test(ce) && /\s/.test(q);
       // cererile de mai multe cuvinte pentru antrenor nu sunt cuvinte de tradus
-      const alAntrenorului = !!antrenor && (!!asteptat || (/^(intreaba|plan|rezumat|plictisit)$/.test(ce) && /\s/.test(q)));
+      const alAntrenorului = !!antrenor && (!!asteptat || (/^(intreaba|plan|evaluare|rezumat|plictisit)$/.test(ce) && /\s/.test(q)));
       let r = ce && (!cfg.aplicatiaIntai || ce === 'pericol' || ce === 'trist' || continuare || alAntrenorului) ? zilnic(ce, q) : null;
       if (!r && !ce && !st) { r = calculul(q); if (r) { const t = pregateste(r.tema); TEMA = t && (t.exercitiu || t.rezolvate.length) ? t : null; } else r = diferentaDintre(q, aplicatia) || peste(q); if (r && r.tema && TEMA) { const m = maiDeparte(TEMA); if (m) r.noduri.push(m); } if (r && r.gasit === null && !r.tema && !(curenta() || {}).test) noteazaFara(q, locul()); }
       let alta = r ? null : cerut(q, locul());

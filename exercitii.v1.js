@@ -18,6 +18,7 @@
  * Opțiuni (toate opționale): h, rich(text), plain(text), shuffle(lista), acelasiRaspuns(scris, corect, q),
  *   indiciu (textul de sub câmpul de completare), figura(q), laRaspuns(q, ok, mod), laFinal(rezultat, cutie),
  *   dinNou() (butonul „Test nou”), pastreaza: 'cheie' (testul neterminat rămâne în fila aceasta, și după reîncărcare), texte: { … } (vezi TEXTE).
+ *   minute (testul are ceas: la sfârșitul timpului se corectează singur, cu ce s-a răspuns; timpul curge și cu fila închisă; rezultat.expirat = true).
  * Testul păstrat: Exercitii.inceput(cheie) → { items, i, … } sau null; se continuă cu ruleaza(container, inceput.items, { mod: 'test', pastreaza: cheie, continua: inceput }).
  * Evenimente pe document (pentru recompense, statistici): 'exercitii:raspuns' { q, ok, mod, sol (răspunsul corect, text), dat (răspunsul dat, text), val (răspunsul dat, ca în player) } și
  *   'exercitii:final' { right, total, pct, nota, mod }. */
@@ -234,17 +235,20 @@
     const de = c.continua || {};
     const ans = de.ans || new Array(items.length).fill(null);
     const ordine = de.ordine || new Array(items.length).fill(null); // cum au fost amestecate variantele fiecărei întrebări: la întoarcere rămân la fel
-    let i = de.i || 0;
-    const tine = () => { if (c.pastreaza) try { sessionStorage.setItem(c.pastreaza, JSON.stringify({ items, ans, ordine, i })); } catch (e) { /* fără stocare */ } };
+    let i = de.i || 0, gata = false;
+    const pana = de.pana || (c.minute ? Date.now() + c.minute * 6e4 : 0), ceas = pana ? c.h('div', { class: 'ex-ceas', role: 'timer' }) : null;
+    const tic = () => { const s = Math.max(0, Math.ceil((pana - Date.now()) / 1000)); ceas.textContent = '⏱ Mai ai ' + (s > 60 ? Math.ceil(s / 60) + ' min' : s + ' s'); ceas.classList.toggle('ex-grabit', s <= 300); };
+    const tine = () => { if (c.pastreaza) try { sessionStorage.setItem(c.pastreaza, JSON.stringify(Object.assign({ items, ans, ordine, i }, pana ? { pana } : {}))); } catch (e) { /* fără stocare */ } };
     const lista = Object.assign({}, c, { shuffle: a => { const o = ordine[i] || (ordine[i] = c.shuffle(a.map((_, k) => k))); return o.map(k => a[k]); } });
     const show = () => cuFocus(box, arata);
+    stil();
     function arata() {
       const q = items[i], holder = c.h('div');
       (UI[q.type] || UI.mcq)(q, holder, lista, v => { ans[i] = v; tine(); }, true, ans[i]);
       tine();
       const last = i === items.length - 1, nod = c.h('div', { class: 'q' }, c.rich(q.qM || q.q));
       anunta('intrebare', { q, mod: 'test', nod }); // la test robotelul nu dă indicii
-      box.replaceChildren(
+      box.replaceChildren(...[ceas].filter(Boolean),
         c.h('div', { class: 'muted' }, c.T.intrebarea(i + 1, items.length)),
         c.h('div', { class: 'prog' }, c.h('i', { style: `width:${100 * i / items.length}%` })),
         nod, ...[c.figura(q)].filter(Boolean), holder,
@@ -255,19 +259,24 @@
     function end() {
       const goale = ans.filter(gol).length;
       if (goale && !confirm(c.T.goale(goale))) return;
-      cuFocus(box, corectare);
+      incheie(false);
+    }
+    function incheie(expirat) {
+      if (gata) return; gata = true;
+      cuFocus(box, () => corectare(expirat));
       box.scrollIntoView && box.scrollIntoView({ block: 'start' });
     }
-    function corectare() {
+    function corectare(expirat) {
       if (c.pastreaza) uita(c.pastreaza);
       const oks = items.map((q, k) => corect(q, ans[k], c.acelasiRaspuns));
       items.forEach((q, k) => { c.laRaspuns && c.laRaspuns(q, oks[k], 'test'); anunta('raspuns', { q, ok: oks[k], mod: 'test', sol: solutie(q, c.T), dat: textRaspuns(q, ans[k], c.T), val: ans[k] }); });
       const right = oks.filter(Boolean).length, n = nota(right, items.length);
       const r = { pct: Math.round(100 * right / items.length), right, total: items.length, nota: n, items, mod: 'test', missed: items.filter((q, k) => !oks[k]) };
+      if (expirat) r.expirat = true;
       anunta('final', { right, total: r.total, pct: r.pct, nota: n, mod: 'test' });
-      stil();
       box.replaceChildren(...[
         c.h('h2', {}, 'Rezultat'),
+        expirat && c.h('p', {}, 'Timpul s-a terminat. Am corectat ce ai apucat să răspunzi.'),
         c.h('div', { class: 'big' }, `${right} / ${items.length} · nota ${n.toFixed(2)}`),
         c.h('p', {}, c.T.mesaj(n)),
         c.dinNou && c.h('div', { class: 'row' }, c.h('button', { class: 'btn', onclick: c.dinNou }, c.T.testNou)),
@@ -281,7 +290,14 @@
       ].filter(Boolean));
       c.laFinal && c.laFinal(r, box);
     }
+    if (pana && Date.now() >= pana) return incheie(true); // continuat după ce a trecut timpul
     show();
+    if (!pana) return;
+    tic();
+    const t = setInterval(() => {
+      if (gata || !box.isConnected) return clearInterval(t); // închis: rămâne testul păstrat, cu ora la care se termină
+      if (Date.now() >= pana) { clearInterval(t); incheie(true); } else tic();
+    }, 1000);
   }
 
   // stilul corectării testului (o singură dată pe pagină)
@@ -289,6 +305,7 @@
     if (document.getElementById('exercitii-stil')) return;
     document.head.append(hh('style', { id: 'exercitii-stil' },
       '.ex-corectare{padding-left:22px}.ex-corectare li{margin:10px 0}.ex-corectare small{display:block;opacity:.8;margin-top:2px}' +
+      '.ex-ceas{font-weight:700;margin:0 0 4px;font-variant-numeric:tabular-nums}.ex-ceas.ex-grabit{color:#c92a2a}[data-theme=dark] .ex-ceas.ex-grabit{color:#ffa8a8}' +
       '.ex-da{color:#2b8a3e;font-weight:700}.ex-nu{color:#c92a2a;font-weight:700}' +
       '[data-theme=dark] .ex-da{color:#8ce99a}[data-theme=dark] .ex-nu{color:#ffa8a8}'));
   }

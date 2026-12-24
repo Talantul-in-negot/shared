@@ -130,6 +130,7 @@ Ce poate da aplicația în `init`, totul opțional:
 | `indicii: true` | are exerciții proprii și cheamă `Robotel.intrebare({ q, mod, nod })` și `Robotel.raspuns({ q, ok, mod, dat })` (`engleza`); `dat` = ce a scris elevul, pentru „Unde e greșeala” |
 | `limba: true` sau `q => bool` | la „cum se scrie…”, „ce parte de vorbire e…” spune că nu poate analiza cuvinte și arată regulile (`romana`, `ro`) |
 | `notiuni: () => [{ nume, text }]` | noțiunile pentru „diferența dintre…”, dacă nu sunt în `glosar`; gata făcute în `Lectii.notiuni` |
+| `evaluare` | proba din Evaluarea Națională: `'romana'` sau `'matematica'` |
 | `planLectie`, `testul` | cuvintele planului: „citește”, „învață cuvintele”; „test”, „interviu” |
 | `voce: false` | fără butonul „Citește” |
 | `app` | numele aplicației, când nu pornește `Statistici` |
@@ -143,10 +144,11 @@ Teste: `node --test tests/ghid.test.mjs`.
 Se încarcă înaintea motorului și cere `exercitii.v1.js`. Robotul îl găsește singur; fără el, totul merge ca înainte. Îl au `romana`, `matematica`, `ro`, `mate`, `fizica`, `engleza`, `germana`, `interviu` și `pian`. Ultimele trei își fac întrebările din datele lor: `robotQuiz.ts` (cuvintele lecției, întrebările pe categorii, piesele).
 
 ```html
-<script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=2"></script>
-<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js?v=25"></script>
+<script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=3"></script>
+<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js?v=26"></script>
 ```
 
+- **„Evaluarea Națională”** (doar cu `evaluare: 'romana'` sau `'matematica'` în `init`: `romana`, `ro`, `matematica`, `mate`, `fizica`) spune data probei, face un plan cu un pas pe săptămână și dă simulări cu ceas, de 20 sau 60 de minute (o întrebare la 2 minute), amestecate din lecțiile lucrate. Datele stau într-un singur loc, `EVALUARI` din `antrenor.v1.js`. **Cele pentru 2027 (18 și 19 mai) vin din proiectul de ordin din 17 decembrie 2026: când apare ordinul, verifică-le și scoate `proiect: true`**; planurile făcute se mută singure pe data nouă. Planul: `plan:<app>-ev`; notele simulărilor: `sim:<app>`; ambele intră în „Salvează progresul”.
 - **„Unde am greșit?”** compară răspunsul dat cu cel corect: semn, virgulă, unitate de măsură, literă, ordine, element lipsă din mulțime. Când diferența nu e sigură, arată doar cele două răspunsuri.
 - **„Întreabă-mă tu”** pune 5 întrebări în fereastră, întâi din greșelile de repetat. Răspunsurile intră în statistici; o greșeală veche poartă `q.cheieStat`, ca să fie recunoscută.
 - **„Am test vineri la fracții”** împarte lecțiile pe zile: citit și exersat, apoi greșelile și un test de probă, apoi regulile pe scurt. Planul stă în `localStorage`, la `plan:<app>`, și intră în „Salvează progresul”. Amintirea apare o dată pe zi, numai când aplicația e deschisă.
@@ -232,7 +234,7 @@ Exercitii.intrebare(q, optiuni, (ok, valoare) => { … });        // o singură 
 
 Opțiuni: `rich(text)` (cum se desenează textul, de ex. HTML sau formule), `plain`, `acelasiRaspuns(scris, corect, q)` (regula proprie de comparare la completare), `indiciu`, `figura(q)`, `laRaspuns(q, ok, mod)`, `laFinal(rezultat, cutie)`, `texte` (vezi `TEXTE`).
 
-Testul neterminat: cu `pastreaza: 'cheie'` rămâne în `sessionStorage` (cât fila), iar `Exercitii.inceput('cheie')` îl întoarce ca să fie continuat cu `ruleaza(container, x.items, { mod: 'test', pastreaza: 'cheie', continua: x })`. Lecțiile îl folosesc la „Test cu notă”.
+Testul neterminat: cu `pastreaza: 'cheie'` rămâne în `sessionStorage` (cât fila), iar `Exercitii.inceput('cheie')` îl întoarce ca să fie continuat cu `ruleaza(container, x.items, { mod: 'test', pastreaza: 'cheie', continua: x })`. Lecțiile îl folosesc la „Test cu notă”. Cu `minute: 60`, testul are ceas: timpul curge și cu fila închisă, iar la sfârșit se corectează singur (`rezultat.expirat`).
 
 Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod, sol, dat, val }`: soluția, răspunsul dat ca text și valoarea lui din player) și `exercitii:final` (`{ right, total, pct, nota, mod }`). Pentru robotel: `exercitii:intrebare` (`{ q, mod, nod }`), la fiecare întrebare arătată.
 

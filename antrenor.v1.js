@@ -3,18 +3,21 @@
  *   „Întreabă-mă tu”      pune 5 întrebări chiar în fereastra lui, întâi din greșelile vechi
  *   „Fă-mi un rezumat la fracții”  regulile lecției pe scurt, apoi întrebări din ea
  *   „Am test vineri la fracții”   împarte învățatul pe zile și amintește planul la deschiderea aplicației
+ *   „Evaluarea Națională”  data probei, un plan pe săptămâni până atunci și simulări cu ceas din lecțiile lucrate
  *
  * În aplicație, înaintea robotelului (are nevoie și de shared/exercitii.v1.js și shared/statistici.v1.js):
- *   <script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=2"></script>
+ *   <script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=3"></script>
  *   Robotel.init({ …,
  *     seturi: () => [{ nume, cap, intrebari: () => […], lectie: () => …, reguli: () => [{ titlu, text }], vazut }],
  *        nume = lecția sau setul; opțional: cap = capitolul („Unitatea 3 · Verbul”), lectie = deschide teoria,
  *        reguli = ce se recapitulează înainte de test, vazut = elevul a lucrat deja la el; fără „seturi” se folosește „exersari”
  *     planLectie: 'citește'   ce face elevul cu o lecție înaintea întrebărilor („învață cuvintele”, „exersează”)
+ *     evaluare: 'romana'      la ce probă a Evaluării Naționale ține aplicația (EVALUARI, mai jos); fără ea, nimic despre evaluare
  *     testul: 'test'          cum se numește proba în aplicație („interviu”)
  *     exercitii: { rich, plain, acelasiRaspuns, figura, laRaspuns, … } })   opțiunile playerului, ca în aplicație
  *
- * Planul stă doar în browser (localStorage, cheia `plan:<aplicație>`); intră în fișierul „Salvează progresul”. Nu trimite notificări. */
+ * Planul stă doar în browser (localStorage, cheia `plan:<aplicație>`); intră în fișierul „Salvează progresul”. Nu trimite notificări.
+ * Planul pentru evaluare: `plan:<aplicație>-ev`; rezultatele simulărilor: `sim:<aplicație>`; simularea neterminată stă în filă (sessionStorage). */
 (function (root) {
   'use strict';
 
@@ -186,7 +189,7 @@
     return { zi, c };
   }
   const PROBA = /^(test|testul|teste|lucrare|lucrarea|evaluare|evaluarea|teza|extemporal|extemporalul|examen|examenul|verificare|verificarea|interviu|interviul)$/;
-  const LEG = /^(cum|la|din|despre|cu|pe|de|dintre|si|un|o|unu|dau|dam|da|am|avem|e|este|ora|scris|scrisa|mare|mic|mica|important|importanta|greu|te|rog|robotel\w*|aia|ala|asta|vreau|sa|ma|invat|pregatesc|ajuta|fa|mi|fa mi|plan|planul|pentru|un|noi|eu|voi|vom|avea|urmeaza|vine|ca|deci|salut|buna|materie|materia|toata|tot)$/;
+  const LEG = /^(cum|la|din|despre|cu|pe|de|dintre|si|un|o|unu|dau|dam|da|am|avem|e|este|ora|scris|scrisa|mare|mic|mica|important|importanta|greu|te|rog|robotel\w*|aia|ala|asta|vreau|sa|ma|invat|pregatesc|ajuta|fa|mi|fa mi|plan|planul|pentru|un|noi|eu|voi|vom|avea|urmeaza|vine|ca|deci|salut|buna|materie|materia|toata|tot|nationala)$/;
   // „am test vineri la fracții” → { zi: Date|null, ce: 'fracții' }
   function citestePlan(text, acum) {
     const { zi, c } = citesteZi(text, acum), t = c.findIndex(w => PROBA.test(w.n));
@@ -215,10 +218,10 @@
     } catch (e) { return null; }
   }
   function salveaza(app, p) { try { p ? depozit().setItem(PREFIX + app, JSON.stringify(p)) : depozit().removeItem(PREFIX + app); } catch (e) { /* fără stocare: planul ține cât fila */ } }
-  // planurile din toate aplicațiile, cele care urmează (pagina de start și rezumatul pentru părinți)
-  function planuri(acum) {
-    const ls = depozit(), out = [], azi = cheia(miez(acum || new Date()));
-    if (ls) for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX)) { const p = planul(k.slice(PREFIX.length)); if (p && p.t >= azi) out.push(Object.assign({ app: k.slice(PREFIX.length) }, p)); } }
+  // planurile din toate aplicațiile, cele care urmează (pagina de start și rezumatul pentru părinți); siEvaluarea = și planul lung, pentru Evaluarea Națională
+  function planuri(acum, siEvaluarea) {
+    const ls = depozit(), out = [], azi = cheia(miez(acum || new Date())), ev = /-ev$/;
+    if (ls) for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX)) { const p = planul(k.slice(PREFIX.length)); if (p && p.t >= azi && (siEvaluarea || !ev.test(k))) out.push(Object.assign({ app: k.slice(PREFIX.length).replace(ev, '') }, p)); } }
     return out.sort((a, b) => a.t < b.t ? -1 : 1);
   }
   const mare = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -227,6 +230,33 @@
     return n === 0 ? 'azi' : n === 1 ? 'mâine' : n === 2 ? 'poimâine' : n > 0 && n < 7 ? d.toLocaleDateString('ro-RO', { weekday: 'long' }) : d.toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' });
   }
   const anunt = (p, acum, ce) => mare(candE(p.t, acum)) + ' ai ' + (ce || 'test') + (p.n ? ' la „' + p.n + '”' : '') + '.';
+
+  // ---------- Evaluarea Națională de clasa a VI-a ----------
+  /* Datele pentru 2027 sunt din proiectul de ordin pus în consultare pe 17 decembrie 2026 (proiect: true). Când apare ordinul în Monitorul Oficial,
+     se verifică zi și minute și se scoate „proiect”; planurile deja făcute se mută singure pe data nouă. După probă, fără dată nouă, rămân doar simulările. */
+  const EVALUARI = {
+    romana: { proba: 'Limba română', zi: '2027-05-18', minute: 60, proiect: true },
+    matematica: { proba: 'Matematică și științe ale naturii', zi: '2027-05-19', minute: 60, proiect: true },
+  };
+  const NUME_EV = 'Evaluarea Națională', SCURTA = 20, MIN_INTREBARE = 2;
+  /* Un pas pe săptămână: întrebări din ce s-a lucrat, la a patra o simulare scurtă, în ultimele trei săptămâni câte una întreagă; în ziua probei, recapitularea.
+     Fără pași cu mai puțin de 3 zile înainte. Întoarce [{ z, f: 'sapt'|'sim'|'recap', m?: minute, s: [] }] */
+  function imparteEvaluarea(azi, test, minute) {
+    const D = zilePana(azi, test), out = [];
+    for (let i = 0; D - 7 * i >= 3; i++) {
+      const z = cheia(adauga(azi, 7 * i));
+      out.push(D - 7 * i < 21 ? { z, f: 'sim', m: minute, s: [] } : i % 4 === 3 ? { z, f: 'sim', m: SCURTA, s: [] } : { z, f: 'sapt', s: [] });
+    }
+    return D < 0 ? [] : out.concat({ z: cheia(miez(test)), f: 'recap', s: [] });
+  }
+  // pasul săptămânii: ultimul ajuns la rând; săptămânile sărite nu se adună
+  const pasulEvaluarii = (p, azi) => { const k = cheia(miez(azi || new Date())), l = p.p.filter(x => x.z <= k), x = l[l.length - 1]; return k <= p.t && x && !x.ok ? x : null; };
+  // simulările făcute: [{ z, m, ok, n, nota }], cele mai noi la urmă
+  const PREFIX_SIM = 'sim:', MAX_SIM = 12;
+  function simulari(app) {
+    try { const o = JSON.parse(depozit().getItem(PREFIX_SIM + app)), nr = v => typeof v === 'number' && isFinite(v); return (Array.isArray(o.l) ? o.l : []).filter(x => x && dinCheie(x.z) && nr(x.m) && nr(x.ok) && nr(x.n) && nr(x.nota)).slice(-MAX_SIM); } catch (e) { return []; }
+  }
+  function noteazaSimularea(app, x) { try { depozit().setItem(PREFIX_SIM + app, JSON.stringify({ l: simulari(app).concat(x).slice(-MAX_SIM) })); } catch (e) { /* fără stocare */ } }
 
   // ==================== 3. legătura cu robotelul ====================
   const CSS = `
@@ -249,7 +279,14 @@
   .rb-zile li{padding:5px 0 5px 22px;position:relative}
   .rb-zile li::before{content:"○";position:absolute;left:2px}
   .rb-zile li.ok::before{content:"✓";font-weight:700}
-  .rb-zile li.azi{font-weight:700}`;
+  .rb-zile li.azi{font-weight:700}
+  .rb-sim{position:fixed;inset:0;z-index:60;overflow:auto;overscroll-behavior:contain;background:var(--card,#fff);color:var(--ink,#1f2a5a);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .rb-sim-cap{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--accent,var(--pri,#2f6fd6));color:#fff}
+  .rb-sim-cap h2{flex:1;margin:0;font-size:1.05rem;color:inherit}
+  .rb-sim-cap button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:99px;width:36px;height:36px;font-size:1.1rem;cursor:pointer}
+  .rb-sim-corp{max-width:640px;margin:0 auto;padding:14px 16px 40px;box-sizing:border-box}
+  :where(.rb-sim) :where(.btn){font:inherit;font-weight:700;padding:9px 14px;border:0;border-radius:10px;background:var(--accent,var(--pri,#2f6fd6));color:#fff;cursor:pointer}
+  :where(.rb-sim) :where(.big){font-size:1.6rem;font-weight:800}`;
 
   /* U = uneltele robotelului (vezi robotel.v2.js, „antrenorul”). Întoarce ce cheamă robotelul la întrebări, la deschidere și la „Ce fac acum?”. */
   function leaga(R, U) {
@@ -263,6 +300,7 @@
     const seturile = () => { try { return ((cfg.seturi || cfg.exersari || (() => []))() || []).filter(Boolean); } catch (e) { return []; } };
     const merge = () => !!root.Exercitii && !!root.Exercitii.intrebare && !!(cfg.seturi || cfg.exersari);
     const app = () => U.appStat() || U.locul(), rezumat = () => { const s = U.stat(), a = U.appStat(); return a && s.rezumat ? s.rezumat(a) : null; };
+    const EV = Object.prototype.hasOwnProperty.call(EVALUARI, cfg.evaluare) ? EVALUARI[cfg.evaluare] : null;
     const laTest = () => (curenta() || {}).test ? { noduri: [cardul(h('p', {}, 'Ești în mijlocul unui test. Termină-l întâi, apoi lucrăm împreună.'))], gasit: null } : null;
 
     // ---------- unde am greșit ----------
@@ -351,7 +389,7 @@
       const T = root.Exercitii;
       return [cardul(h('b', {}, j.bune + ' din ' + n + ' corecte.'), h('p', {}, j.bune === n ? 'Bravo, le știi pe toate!' : j.bune / n >= .6 ? 'Bine! Mai ai puțin de repetat.' : 'E bine că le-ai încercat. Uită-te la răspunsuri, apoi le mai repetăm.')),
         j.gresite.length ? cardul(fel('De repetat'), h('ul', { class: 'st-lista', style: 'margin:.2em 0 .4em 1.1em;padding:0;font-size:.9rem' }, j.gresite.map(q => h('li', {}, q.simplu ? q.q : deseneaza(q.qM || q.q), q.type === 'card' ? null : ' → ', q.type === 'card' ? null : q.simplu ? T.solutie(q) : deseneaza(T.solutie(q)))))) : null,
-        j.plan ? cardul(h('p', {}, 'Gata cu partea aceasta din plan.'), intreaba('Planul meu')) : cardul(j.despre ? null : intreaba('Încă 5 întrebări'), intreaba('Ce fac acum?'))].filter(Boolean);
+        j.plan ? cardul(h('p', {}, 'Gata cu partea aceasta din plan.'), intreaba(j.plan === true ? 'Planul meu' : j.plan)) : cardul(j.despre ? null : intreaba('Încă 5 întrebări'), intreaba('Ce fac acum?'))].filter(Boolean);
     }
     function intreabaMa(despre) {
       const t = laTest(); if (t) return t;
@@ -396,7 +434,7 @@
       const s = aleSale(p, pas).map(x => '„' + x.nume + '”'), nume = s.length > 2 ? s.slice(0, 2).join(', ') + ' și încă ' + (s.length - 2) : s.join(' și ');
       return pas.f === 'invata' ? (nume ? nume + ': ' + (cfg.planLectie || 'citește') + ', apoi ' : '') + deIntrebari(cateIntrebari(p, pas)) : pas.f === 'exerseaza' ? 'greșelile și încă ' + deIntrebari(cateIntrebari(p, pas)) : pas.f === 'proba' ? 'greșelile și un test de probă' : 'regulile pe scurt și 5 întrebări';
     }
-    const gata = (p, pas) => { const x = planul(app()) || p, y = x.p.find(z => z.z === pas.z && z.f === pas.f); if (y) { y.ok = 1; salveaza(app(), x); } };
+    const gata = (p, pas, id = app()) => { const x = planul(id) || p, y = x.p.find(z => z.z === pas.z && z.f === pas.f); if (y) { y.ok = 1; salveaza(id, x); } };
     function intrebariPlan(p, pas, n) {
       const s = aleSale(p, pas), v = pas.f === 'invata' ? [] : vechi(3, s.flatMap(x => x.intrebari() || [])), luate = new Set(v.map(cheieQ)), rest = s.map(x => amesteca(x.intrebari() || [])), l = v.slice();
       while (l.length < n && rest.some(x => x.length)) for (const x of rest) if (x.length && l.length < n) { const q = { q: x.pop() }, k = cheieQ(q); if (!luate.has(k)) { luate.add(k); l.push(q); } }
@@ -447,7 +485,7 @@
       return da(cap || null, cardul(h('b', {}, anunt(p, null, TEST)), h('ul', { class: 'rb-zile' }, p.p.map(x => h('li', { class: (x.ok ? 'ok ' : '') + (x === pas ? 'azi' : '') }, mare(candE(x.z)) + ': ' + descrie(p, x))))),
         pas ? cardul(fel(pas.z < azi ? 'Rămas de ' + (zilePana(dinCheie(pas.z), new Date()) === 1 ? 'ieri' : 'zilele trecute') : 'Acum'), ...butoanePas(p, pas))
           : cardul(h('p', {}, urmator ? 'Pentru azi e gata. ' + mare(candE(urmator.z)) + ' continuăm.' : 'Ai făcut tot planul. Succes la ' + TEST + '!')),
-        h('div', {}, intreaba('Șterge planul')));
+        h('div', {}, intreaba('Șterge planul'), planulEv() ? intreaba(NUME_EV) : null));
     }
     function dupaTest(p) {
       const pa = p.n ? ' la „' + p.n + '”' : '', inchide = noduri => () => { salveaza(app(), null); U.say(null, noduri().filter(Boolean)); }, r = rezumat();
@@ -463,7 +501,7 @@
       const exista = planul(app());
       if (/\b(sterge|renunt\w*|anuleaza|opreste)\b|^nu mai am (test|lucrare|teza)/.test(n)) { salveaza(app(), null); ASTEPT = null; return da(cardul(h('p', {}, exista ? 'Am șters planul.' : 'Nu ai niciun plan.'))); }
       const asteptat = ASTEPT; ASTEPT = null;
-      if (/^(arata |vezi |care e |care este )?(mi )?planul( meu| de invatare| pentru test)?$|^cand (am|e|este|dau) test/.test(n)) return exista ? arataPlan() : cereZiua('');
+      if (/^(arata |vezi |care e |care este )?(mi )?planul( meu| de invatare| pentru test)?$|^cand (am|e|este|dau) test/.test(n)) return exista ? arataPlan() : planulEv() ? evaluarea('') : cereZiua('');
       let { zi, ce } = citestePlan(q, new Date());
       if (asteptat && !/\b(am|avem) (un |o )?(test|lucrare|teza)/.test(n)) { if (!zi && asteptat.zi) zi = asteptat.zi; if (asteptat.ce && zi) ce = asteptat.ce; }
       if (/^(tot|toate|toata materia|tot ce am invatat|din tot)$/.test(norm(ce))) ce = '*';
@@ -484,10 +522,10 @@
       return arataPlan(cardul(h('p', {}, (exista ? 'Am înlocuit planul vechi. ' : 'Am făcut planul. ') + (prima ? 'Începem ' + candE(p.p[0].z) + '. ' : '') + 'Îți amintesc de el când deschizi aplicația.')));
     }
     // ce a lucrat deja elevul: de acolo e testul „din tot”
-    function lucrate(seturi) {
+    function lucrate(seturi, max = MAX_LECTII) {
       const r = rezumat(), nume = new Set((r ? r.sectiuni : []).map(x => x.s));
       const v = seturi.filter(s => s.vazut != null ? s.vazut : nume.has(s.nume) || nume.has((((s.intrebari() || [])[0]) || {}).sec));
-      return v.slice(-MAX_LECTII);
+      return v.slice(-max);
     }
     function cereZiua(ce, cap) {
       ASTEPT = { ce };
@@ -499,6 +537,106 @@
       const k = zilePana(new Date(), zi), cand = k === 0 ? 'azi' : k === 1 ? 'mâine' : 'pe ' + zi.getDate() + ' ' + LUNI[zi.getMonth()], l = lucrate(seturi), caps = [...new Set(l.map(s => s.cap).filter(Boolean))].slice(-3);
       const din = caps.map(c => c.replace(/ · .*$/, '')).concat((l.length ? l.slice(-5) : seturi.slice(0, 5)).map(s => s.nume));
       return da(cardul(h('p', {}, (cap || '') + 'Din ce e ' + TESTUL + '? Scrie lecția sau capitolul ori alege:'), ...din.map(d => intreaba('Am ' + TEST + ' ' + cand + ' la ' + d)), l.length > 1 ? intreaba('Am ' + TEST + ' ' + cand + ' din tot') : null));
+    }
+
+    // ---------- Evaluarea Națională: planul pe săptămâni și simulările ----------
+    const idEv = () => app() + '-ev', cheieSim = () => 'sim-acum:' + app(), saptamani = n => plural(n, 'săptămână', 'săptămâni');
+    const planNou = t => ({ t, n: NUME_EV, s: [], c: cheia(new Date()), a: cheia(new Date()), p: imparteEvaluarea(new Date(), dinCheie(t), EV.minute) });
+    const ziEv = () => EV && EV.zi >= cheia(miez(new Date())) ? EV.zi : null; // null = proba a trecut și nu știm data următoare
+    function planulEv() {
+      if (!EV) return null;
+      const p = planul(idEv()); if (!p) return null;
+      if (!ziEv()) { salveaza(idEv(), null); return null; }
+      if (p.t === EV.zi) return p;
+      const nou = planNou(EV.zi); salveaza(idEv(), nou); return nou; // data s-a schimbat
+    }
+    const descrieEv = x => x.f === 'sim' ? 'simulare de ' + plural(x.m, 'minut', 'minute') : x.f === 'recap' ? 'câteva întrebări ușoare, apoi proba' : 'greșelile și întrebări din ce ai lucrat';
+    // lecțiile din simulare: cele lucrate; dacă sunt prea puține, toate
+    function lectiiSim(n) {
+      const toate = seturile().filter(s => (s.intrebari() || []).length), v = lucrate(toate, Infinity);
+      return v.length >= 3 && v.reduce((t, s) => t + s.intrebari().length, 0) >= n ? { l: v, lucrate: true } : { l: toate, lucrate: false };
+    }
+    function intrebariSim(n) {
+      const rest = amesteca(lectiiSim(n).l).map(s => amesteca(s.intrebari().filter(q => q.type !== 'card')).map(q => Object.assign({}, q, { lectia: s.nume }))), luate = new Set(), out = [];
+      while (out.length < n && rest.some(x => x.length)) for (const x of rest) if (x.length && out.length < n) { const q = x.pop(), k = cheieQ({ q }); if (!luate.has(k)) { luate.add(k); out.push(q); } }
+      return amesteca(out);
+    }
+    const nota = x => x.toFixed(2).replace('.', ',');
+    function simulare(minute, continua) {
+      const items = continua ? continua.items : intrebariSim(Math.round(minute / MIN_INTREBARE)); if (!items.length) return;
+      if (R.close) R.close();
+      const veche = root.document.querySelector('.rb-sim'); if (veche) veche.remove();
+      const inainte = root.document.activeElement, corp = h('div', { class: 'rb-sim-corp rb-joc' });
+      let terminat = false;
+      const inchide = () => { root.document.removeEventListener('keydown', tasta, true); fond.remove(); if (inainte && inainte.isConnected && inainte.focus) inainte.focus({ preventScroll: true }); };
+      const iesi = () => { if (terminat || root.confirm('Ieși din simulare? Răspunsurile rămân, dar timpul merge mai departe. O continui de la robotel: „' + NUME_EV + '”.')) inchide(); };
+      const tasta = e => { if (e.key === 'Escape') { e.preventDefault(); iesi(); return; }
+        if (e.key !== 'Tab') return; // Tab rămâne în fereastră
+        const b = [...fond.querySelectorAll('button,input,select')].filter(x => !x.disabled), prim = b[0], ultim = b[b.length - 1], a = root.document.activeElement;
+        if (e.shiftKey ? a === prim || !fond.contains(a) : a === ultim || !fond.contains(a)) { e.preventDefault(); (e.shiftKey ? ultim : prim).focus(); } };
+      const x = h('button', { type: 'button', 'aria-label': 'Închide', onclick: iesi }, '✕');
+      const fond = h('div', { class: 'rb-sim', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Simulare' }, h('div', { class: 'rb-sim-cap' }, h('h2', {}, '📝 Simulare · ' + EV.proba), x), corp);
+      root.document.addEventListener('keydown', tasta, true);
+      root.document.body.append(fond);
+      root.Exercitii.ruleaza(corp, items, Object.assign({}, optiuni(), { mod: 'test', pastreaza: cheieSim(), minute, continua, dinNou: null, laFinal: r => {
+        terminat = true;
+        const inaintea = simulari(app()).pop(); noteazaSimularea(app(), { z: cheia(new Date()), m: minute, ok: r.right, n: r.total, nota: r.nota });
+        const p = planulEv(), pas = p && pasulEvaluarii(p); if (pas && pas.f === 'sim' && minute >= pas.m) gata(p, pas, idEv());
+        corp.append(...dupaSimulare(r, inaintea, inchide));
+      } }));
+      x.focus();
+    }
+    // sub corectare: față de data trecută și lecțiile de repetat, cele cu mai multe greșeli întâi
+    function dupaSimulare(r, inaintea, inchide) {
+      const pe = new Map(); r.missed.forEach(q => { if (q.lectia) pe.set(q.lectia, (pe.get(q.lectia) || 0) + 1); });
+      const greu = [...pe].sort((a, b) => b[1] - a[1]).slice(0, 4), seturi = seturile();
+      const dif = inaintea ? r.nota - inaintea.nota : 0;
+      return [
+        inaintea ? h('p', {}, 'Data trecută, ' + candE(inaintea.z).replace(/^\S+, /, '') + ', ai luat ' + nota(inaintea.nota) + (Math.abs(dif) < .005 ? '. La fel ca acum.' : dif > 0 ? '. Acum ai cu ' + nota(dif) + ' mai mult.' : '. Întrebările sunt altele de fiecare dată, așa că nota mai și scade.')) : null,
+        greu.length ? h('div', {}, h('h3', {}, 'De repetat întâi'), ...greu.map(([nume, k]) => {
+          const s = seturi.find(y => y.nume === nume), mergi = s && (s.lectie || s.mergi);
+          return h('p', {}, nume + ': ' + plural(k, 'greșeală', 'greșeli') + ' ', mergi ? h('button', { type: 'button', class: 'btn sec', onclick: () => { inchide(); mergi(); } }, '📖 Deschide') : null);
+        }), h('p', {}, 'Întrebările greșite revin singure la „Întreabă-mă tu”.')) : null,
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: inchide }, 'Închide')),
+      ].filter(Boolean);
+    }
+    function evaluarea(q) {
+      const n = norm(q), altfel = /evaluar/.test(n) ? () => plan(q) : () => null;
+      if (!EV || !merge() || !root.Exercitii.ruleaza) return altfel();
+      const t = laTest(); if (t) return t;
+      const zi = ziEv(), out = [];
+      let p = planulEv();
+      if (/\b(sterge|renunt\w*|anuleaza|opreste|nu mai vreau)\b/.test(n)) { salveaza(idEv(), null); return da(cardul(h('p', {}, p ? 'Am șters planul pentru ' + NUME_EV + '.' : 'Nu ai un plan pentru ' + NUME_EV + '.'))); }
+      if (!p && zi && /\bplan/.test(n)) {
+        p = planNou(zi); salveaza(idEv(), p);
+        if (!planul(idEv())) return da(cardul(h('p', {}, 'Browserul nu mă lasă să păstrez planul. Deschide aplicația într-o fereastră obișnuită, nu privată.')));
+        out.push(cardul(h('p', {}, 'Am făcut planul. E puțin pe săptămână, iar eu îți amintesc.')));
+      }
+      if (zi) {
+        const D = zilePana(new Date(), dinCheie(zi)), s = Math.floor(D / 7);
+        out.push(cardul(h('b', {}, NUME_EV + ' · ' + EV.proba), h('p', {}, mare(dinCheie(zi).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + (D === 0 ? ', azi. Succes!' : D < 14 ? '. Mai ' + (D === 1 ? 'e 1 zi.' : 'sunt ' + plural(D, 'zi', 'zile') + '.') : '. Mai sunt ' + saptamani(s) + '.') + ' Proba ține ' + EV.minute + ' de minute.'),
+          EV.proiect ? h('p', { class: 'helper-kind' }, 'Data e din proiectul ministerului și se poate schimba. Întreabă și la școală.') : null));
+      } else out.push(cardul(h('b', {}, NUME_EV + ' · ' + EV.proba), h('p', {}, 'Nu știu încă data următoare. Simulările merg oricând.')));
+      const acum = root.Exercitii.inceput(cheieSim());
+      if (acum) out.push(cardul(h('p', {}, acum.pana > Date.now() ? 'Ai o simulare începută.' : 'Ai o simulare începută, iar timpul ei s-a terminat.'), faAici(acum.pana > Date.now() ? '▶ Continuă simularea' : '✓ Vezi corectarea', () => simulare(acum.items.length * MIN_INTREBARE, acum))));
+      if (p) {
+        const azi = cheia(miez(new Date())), pas = pasulEvaluarii(p), urm = p.p.filter(x => x.z > azi), facute = p.p.filter(x => x.ok).length;
+        const arata = (pas ? [pas] : []).concat(urm), ascunse = arata.length - 4;
+        out.push(cardul(fel('Planul tău' + (facute ? ' · ' + facute + (facute === 1 ? ' pas făcut' : ' pași făcuți') : '')), h('ul', { class: 'rb-zile' }, arata.slice(0, 4).map(x => h('li', { class: x === pas ? 'azi' : '' }, (x === pas && x.f !== 'recap' ? 'Săptămâna aceasta' : mare(candE(x.z))) + ': ' + descrieEv(x)))),
+          ascunse > 0 ? h('p', { class: 'helper-kind' }, 'și încă ' + plural(ascunse, 'pas', 'pași') + ' până la probă') : null,
+          pas ? (pas.f === 'sim' ? faAici('📝 Simulare de ' + plural(pas.m, 'minut', 'minute'), () => simulare(pas.m)) : faAici('✏️ Pune-mi întrebări', () => { const r = saptamana(p, pas); if (r) U.say(null, r.noduri); })) : h('p', {}, 'Pentru săptămâna aceasta e gata.'),
+          pas ? faAici('✓ Am făcut deja', () => { gata(p, pas, idEv()); U.say(null, evaluarea('').noduri); }) : null));
+      }
+      const intregi = Math.round(EV.minute / MIN_INTREBARE), L = lectiiSim(intregi), f = simulari(app());
+      out.push(cardul(fel('Simulare cu ceas'), h('p', {}, (L.lucrate ? 'Întrebări amestecate din ' + plural(L.l.length, 'lecția lucrată', 'lecții lucrate') : 'Întrebări amestecate din toată aplicația') + ', fără indicii. ' + (L.lucrate ? '' : 'Unele pot fi din lecții pe care nu le-ai făcut încă. ') + 'Sunt din aplicație, nu subiecte oficiale.'),
+        f.length ? h('p', {}, 'Notele tale: ' + f.slice(-4).map(x => nota(x.nota) + ' (' + dinCheie(x.z).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '') + ')').join(', ') + '.') : null,
+        ...(acum ? [] : [SCURTA, EV.minute].map(m => faAici('⏱ ' + m + ' de minute', () => simulare(m))))));
+      out.push(h('div', {}, !p && zi ? intreaba('Fă-mi un plan pentru ' + NUME_EV) : null, p ? intreaba('Șterge planul pentru ' + NUME_EV) : null));
+      return da(...out);
+    }
+    function saptamana(p, pas) {
+      const seturi = seturile(), toate = seturi.flatMap(s => s.intrebari() || []), max = pas.f === 'recap' ? 5 : NUMAR_LECTIE, v = pas.f === 'recap' ? [] : vechi(4, toate), l = v.concat(noi(max - v.length, seturi, v.map(cheieQ)));
+      return l.length ? incepe({ l, titlu: 'Plan', plan: NUME_EV, laFinal: () => gata(p, pas, idEv()) }) : null;
     }
 
     // ---------- ce cheamă robotelul ----------
@@ -515,6 +653,7 @@
       raspunde(ce, q, despre) {
         if (ce !== 'plan') ASTEPT = null;
         if (ce === 'plan') return plan(q);
+        if (ce === 'evaluare') return evaluarea(q);
         if (ce === 'rezumat') return rezumatul(despre);
         if (ce === 'greseala') return ultimaGreseala();
         if (ce === 'intreaba' && merge()) return /^continua/.test(norm(q)) && inJoc() ? da(...jocul()) : intreabaMa(despre);
@@ -523,11 +662,19 @@
       inJoc,
       pasi() { // pentru „Ce fac acum?”: ce are de făcut azi din plan
         const p = merge() && planul(app()), pas = p && deFacut(p);
-        return pas ? [{ rang: 1.5, text: anunt(p, null, TEST) + ' Urmează: ' + descrie(p, pas) + '.', buton: '📅 Vezi planul', mergi: () => { U.open(); U.ask('Planul meu'); } }] : [];
+        const e = merge() && planulEv(), pe = e && pasulEvaluarii(e), vezi = q => () => { U.open(); U.ask(q); };
+        return (pas ? [{ rang: 1.5, text: anunt(p, null, TEST) + ' Urmează: ' + descrie(p, pas) + '.', buton: '📅 Vezi planul', mergi: vezi('Planul meu') }] : [])
+          .concat(pe ? [{ rang: 2.5, text: 'Pentru ' + NUME_EV + ', săptămâna aceasta: ' + descrieEv(pe) + '.', buton: '📅 ' + NUME_EV, mergi: vezi(NUME_EV) }] : []);
       },
-      sugestii: () => merge() ? ['Întreabă-mă tu', planul(app()) ? 'Planul meu' : 'Am un ' + TEST] : [],
-      // o dată pe zi, la deschiderea aplicației: { text, buton } sau null
+      sugestii: () => merge() ? ['Întreabă-mă tu', planul(app()) ? 'Planul meu' : 'Am un ' + TEST].concat(EV ? NUME_EV : []) : [],
+      // o dată pe zi, la deschiderea aplicației: { text, buton, intreaba? } sau null; planul pentru evaluare, o dată la fiecare pas
       amintire() {
+        const x = this.amintirePlan(); if (x || !merge()) return x;
+        const e = planulEv(), pas = e && pasulEvaluarii(e); if (!pas || e.a >= pas.z) return null;
+        e.a = cheia(miez(new Date())); salveaza(idEv(), e);
+        return { text: pas.f === 'recap' ? 'Azi e ' + NUME_EV + '. Succes!' : 'Pentru ' + NUME_EV + ', săptămâna aceasta: ' + descrieEv(pas) + '.', buton: 'Hai să vedem', intreaba: NUME_EV };
+      },
+      amintirePlan() {
         const p = merge() && planul(app()); if (!p) return null;
         const azi = cheia(miez(new Date()));
         if (p.t < azi && zilePana(dinCheie(p.t), new Date()) > 14) { salveaza(app(), null); return null; } // test de mult trecut
@@ -540,7 +687,7 @@
     };
   }
 
-  const API = { v: 1, diferenta, compara, citestePlan, imparte, deFacut, planul, planuri, candE, leaga };
+  const API = { v: 1, EVALUARI, imparteEvaluarea, pasulEvaluarii, simulari, diferenta, compara, citestePlan, imparte, deFacut, planul, planuri, candE, leaga };
   if (typeof window !== 'undefined') window.Antrenor = API;
   if (typeof module === 'object' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

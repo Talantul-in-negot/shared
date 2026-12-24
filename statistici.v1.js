@@ -33,8 +33,10 @@
   'use strict';
 
   const PREFIX = 'stat:', MAX_GRESELI = 120, MAX_ZILE = 400, ZILE_SECTIUNI = 8, CUT = 160;
-  // reluarea greșelilor, spațiat: după o reușită revii peste 1 zi, apoi peste 3 zile; a treia reușită = stăpânită
-  const INTERVALE = [1, 3];
+  // reluarea greșelilor, spațiat: după o reușită revii peste 1 zi, apoi peste 3 zile; a treia reușită = stăpânită.
+  // După TARZIU zile, o greșeală stăpânită mai e întrebată o singură dată: dacă nu o mai știi, reluarea începe din nou.
+  // (stăpânită: m; d = ziua verificării, 0 = verificată sau stăpânită înainte să existe verificarea)
+  const INTERVALE = [1, 3], TARZIU = 21;
   // miezul nopții de peste n zile; cu setDate, nu cu 24 de ore: când se schimbă ora, ziua are 23 sau 25 de ore
   const peste = (ms, n) => { const x = new Date(ms); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + n); return x.getTime(); };
 
@@ -101,7 +103,12 @@
   function scrie(app, d) { try { depozit().setItem(PREFIX + app, JSON.stringify(d)); } catch (e) { /* fără stocare: doar în sesiune */ } }
 
   // o reușită la o greșeală: revine mai târziu, iar după ultima e stăpânită
-  function reusita(g, now) { g.b = (g.b || 0) + 1; g.r = true; if (g.b > INTERVALE.length) { g.m = true; g.d = 0; } else g.d = peste(now.getTime(), INTERVALE[g.b - 1]); }
+  function reusita(g, now) {
+    g.r = true; if (g.m) { g.d = 0; return; } // verificarea târzie, trecută
+    g.b = (g.b || 0) + 1; g.m = g.b > INTERVALE.length; g.d = peste(now.getTime(), g.m ? TARZIU : INTERVALE[g.b - 1]);
+  }
+  // de reluat acum: o greșeală nestăpânită căreia i-a venit rândul sau una stăpânită care își așteaptă verificarea
+  const scadenta = (g, now) => (!g.m || g.d > 0) && (g.d || 0) <= now.getTime();
 
   // ---------- jurnalul (logică pură) ----------
   function aplica(d, ev, now) {
@@ -132,7 +139,7 @@
         d.g.unshift(g); if (d.g.length > MAX_GRESELI) d.g.length = MAX_GRESELI;
       } else if (i >= 0) { // răspunsă corect după greșeală, în exerciții: e o reluare reușită, dacă îi venise rândul (deci cel mult una pe zi)
         const g = d.g[i], v = curataVariante(ev.v); if (v) g.v = v;
-        if (!g.m && (g.d || 0) <= now.getTime()) reusita(g, now); else g.r = true;
+        if (scadenta(g, now)) reusita(g, now); else g.r = true;
       }
     }
     return d;
@@ -160,8 +167,8 @@
       e: d.e, n: d.n, ok: d.ok, gresite: d.n - d.ok, pct: proc(d.ok, d.n), azi: zile(1), sapt: zile(7), sectiuni,
       deReluat: d.g.slice().sort((a, b) => b.n - a.n || b.t - a.t),
       toateGresite: d.g.length, stapanite: d.g.filter(x => x.m).length,
-      scadente: d.g.filter(x => !x.m && (x.d || 0) <= now.getTime()).sort((a, b) => b.n - a.n || (b.t || 0) - (a.t || 0)),
-      urmatoarea: d.g.filter(x => !x.m && (x.d || 0) > now.getTime()).map(x => x.d).sort((a, b) => a - b)[0] || null, greseliAzi: dela(1), greseliSapt: dela(7),
+      scadente: d.g.filter(x => scadenta(x, now)).sort((a, b) => !!a.m - !!b.m || b.n - a.n || (b.t || 0) - (a.t || 0)),
+      urmatoarea: d.g.filter(x => (x.d || 0) > now.getTime()).map(x => x.d).sort((a, b) => a - b)[0] || null, greseliAzi: dela(1), greseliSapt: dela(7),
     };
   }
   function aplicatii() {
@@ -235,7 +242,7 @@
   // O aplicație nouă care salvează progres își trece cheia în PERMIS, altfel copilul îl pierde la mutarea pe alt telefon.
   // Doar chei cunoscute ale aplicațiilor (progres, puncte, statistici, profiluri); niciodată date de cont sau altceva din browser.
   // Nu cuprinde aplicațiile cu cont sau bază de date proprie (citim-impreuna: contul; germana: baza din browser).
-  const PERMIS = /^(stat:.+|plan:[a-z0-9-]+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|best|(prof|st|xp|best)_.+|pian\.(progress|scores|edits)\.v1)$/;
+  const PERMIS = /^(stat:.+|(plan|sim):[a-z0-9-]+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|best|(prof|st|xp|best)_.+|pian\.(progress|scores|edits)\.v1)$/;
   // Fișierul vine de oriunde (de ex. de la un coleg), iar aplicațiile de pe site împart aceeași stocare, inclusiv contul de la
   // citim-impreuna: fiecare cheie trebuie să aibă forma ei. Starea de la engleza nu conține niciodată marcaje HTML.
   const eObiect = v => !!v && typeof v === 'object' && !Array.isArray(v), eText = v => typeof v === 'string';
@@ -508,11 +515,11 @@
       r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
         h('div', { class: 'st-bara', role: 'img', 'aria-label': s.s + ': ' + s.pct + '% corecte' }, h('i', { style: 'width:' + s.pct + '%' })))));
     }
-    const P = { azi: ['Azi', r.greseliAzi, 'Nicio greșeală azi. Bravo!'], sapt: ['Ultimele 7 zile', r.greseliSapt, 'Nicio greșeală în ultimele 7 zile. Bravo!'], toate: ['De reluat', r.deReluat.filter(g => !g.m), 'Nicio greșeală de reluat. Bravo!'] };
+    const P = { azi: ['Azi', r.greseliAzi, 'Nicio greșeală azi. Bravo!'], sapt: ['Ultimele 7 zile', r.greseliSapt, 'Nicio greșeală în ultimele 7 zile. Bravo!'], toate: ['De reluat', r.deReluat.filter(g => !g.m || r.scadente.includes(g)), 'Nicio greșeală de reluat. Bravo!'] };
     const per = P[perioada] ? perioada : 'toate', lg = P[per][1];
     corp.push(h('h3', {}, 'Greșeli'));
     if (r.scadente.length) corp.push(h('button', { type: 'button', class: 'st-reia', onclick: pornesteReluare }, '🔁 Reia greșelile (' + Math.min(r.scadente.length, 20) + ')'));
-    else if (r.deReluat.length) corp.push(h('p', { class: 'st-gol' }, r.urmatoarea ? 'Nimic de reluat acum. Următoarea reluare: ' + new Date(r.urmatoarea).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : 'Toate greșelile sunt stăpânite 🎉'));
+    else if (r.deReluat.length) corp.push(h('p', { class: 'st-gol' }, (r.deReluat.every(g => g.m) ? 'Toate greșelile sunt stăpânite 🎉' + (r.urmatoarea ? ' Verificăm dacă le mai știi ' : '') : 'Nimic de reluat acum. Următoarea reluare: ') + (r.urmatoarea ? new Date(r.urmatoarea).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : '')));
     corp.push(h('div', { class: 'st-tab' }, ...Object.keys(P).map(k => h('button', { type: 'button', 'aria-pressed': String(k === per), onclick: () => { setP(k); redeseneaza(); } }, P[k][0] + ' (' + P[k][1].length + ')'))));
     if (!lg.length) corp.push(h('div', { class: 'st-gol' }, P[per][2]));
     lg.slice(0, 30).forEach(g => corp.push(h('div', { class: 'st-gr' }, h('b', {}, ...marcat(h, g.q)),
@@ -546,14 +553,15 @@
       const iesire = h('button', { type: 'button', onclick: () => { reia = null; deseneaza(); } }, reia.i >= reia.lista.length ? '← Înapoi la statistici' : 'Ieși din reluare');
       if (reia.i >= reia.lista.length) {
         return [h('h3', {}, 'Reluare încheiată'), h('div', { class: 'st-card' }, h('b', {}, reia.stiute + ' știute, ' + reia.nu + ' de mai repetat'),
-          h('small', {}, reia.nu ? 'Cele neștiute revin mâine; cele știute, peste 1 sau 3 zile.' : 'Bravo! Cele știute revin peste 1 sau 3 zile, ca să rămână în minte.')), h('div', { class: 'st-acti' }, iesire)];
+          h('small', {}, reia.nu ? 'Cele neștiute revin mâine; cele știute, peste câteva zile.' : 'Bravo! Cele știute mai revin de câteva ori, tot mai rar, ca să rămână în minte.')), h('div', { class: 'st-acti' }, iesire)];
       }
       const g = citeste(reia.app).g.find(x => x.k === reia.lista[reia.i]);
       if (!g) { reia.i++; return sesiune(); }
+      if (reia.k !== g.k) { reia.k = g.k; reia.tarziu = !!g.m; } // cum era înainte de răspuns
       const noteaza = stiut => { reluare(reia.app, g.k, stiut); if (stiut) reia.stiute++; else reia.nu++; };
       const mai = () => { reia.i++; reia.arata = false; reia.ales = null; deseneaza(); };
       const urm = stiut => () => { noteaza(stiut); mai(); };
-      const v = g.v || {}, cap = h('p', { class: 'helper-kind' }, 'Reluare · ' + (reia.i + 1) + ' din ' + reia.lista.length);
+      const v = g.v || {}, cap = h('p', { class: 'helper-kind' }, (reia.tarziu ? 'O mai știi? · ' : 'Reluare · ') + (reia.i + 1) + ' din ' + reia.lista.length);
       const figura = v.f ? h('small', {}, '🖼 Întrebarea are și o figură: o vezi în aplicație.') : null;
       const enunt = [h('b', {}, ...marcat(h, g.q)), h('small', {}, g.s || ''), figura];
       if (seApasa(g)) { // grilă, adevărat/fals: elevul alege, iar aplicația verifică

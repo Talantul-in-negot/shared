@@ -297,3 +297,68 @@ test('planul așteaptă materia: o întrebare nouă nu e luată drept materie', 
   const w = porneste(); spune(w, 'am test peste 3 zile'); assert.match(spune(w, 'ce este un raport'), /câtul a două numere/); assert.equal(w.localStorage.getItem('plan:matematica'), null);
   spune(w, 'am test peste 3 zile'); assert.match(spune(w, 'procente'), /Am făcut planul/);
 });
+
+// ---------- Evaluarea Națională ----------
+const EV_AZI = new Date(2026, 11, 24, 12);
+const cuEv = (zile, o = {}) => { const w = porneste(Object.assign({}, o, { cfg: Object.assign({ evaluare: 'matematica' }, o.cfg) })); w.Antrenor.EVALUARI.matematica.zi = peste(zile); return w; };
+
+test('evaluarea: un pas pe săptămână, a patra simulare scurtă, la sfârșit simulări întregi, apoi proba', () => {
+  const l = A.imparteEvaluarea(EV_AZI, new Date(2027, 4, 19), 60);
+  assert.equal(l[0].z, '2026-12-24'); assert.equal(l.at(-1).z, '2027-05-19'); assert.equal(l.at(-1).f, 'recap');
+  const sim = l.filter(x => x.f === 'sim'); assert.deepEqual(sim.slice(-3).map(x => x.m), [60, 60, 60]); assert.ok(sim.slice(0, -3).every(x => x.m === 20));
+  assert.equal(l[3].f, 'sim'); assert.equal(l[0].f, 'sapt'); assert.equal(new Set(l.map(x => x.z)).size, l.length);
+  assert.ok(l.slice(0, -1).every(x => x.z <= '2027-05-16')); // nimic greu în ultimele zile
+  assert.deepEqual(A.imparteEvaluarea(EV_AZI, new Date(2026, 11, 25), 60).map(x => x.f), ['recap']); assert.deepEqual(A.imparteEvaluarea(EV_AZI, new Date(2026, 11, 20), 60), []);
+});
+test('evaluarea: săptămânile sărite nu se adună', () => {
+  const p = { t: '2027-05-19', p: A.imparteEvaluarea(EV_AZI, new Date(2027, 4, 19), 60) }, la = (l, z) => A.pasulEvaluarii(p, new Date(2027, l, z, 9));
+  assert.equal(la(1, 1).z, '2027-01-28'); p.p.find(x => x.z === '2027-01-28').ok = 1; assert.equal(la(1, 1), null); assert.equal(la(1, 5).z, '2027-02-04'); assert.equal(la(4, 20), null);
+});
+test('evaluarea: intenția', () => {
+  const { intentie } = porneste().Robotel;
+  for (const q of ['Evaluarea Națională', 'când e evaluarea națională?', 'fă-mi un plan pentru evaluarea națională', 'am evaluarea națională pe 19 mai', 'fă-mi o simulare', 'vreau să fac o simulare', 'simulare']) assert.equal(intentie(q), 'evaluare', q);
+  for (const q of ['ce este o simulare?', 'simularea unui fenomen', 'am evaluare la fracții mâine']) assert.notEqual(intentie(q), 'evaluare', q);
+});
+test('evaluarea: data, planul, renunțarea; alături de planul obișnuit', () => {
+  const w = cuEv(100);
+  const t = spune(w, 'Evaluarea Națională'); assert.match(t, /Mai sunt 14 săptămâni/); assert.match(t, /60 de minute/); assert.match(t, /proiectul ministerului și se poate schimba/); assert.match(t, /nu subiecte oficiale/);
+  assert.match(spune(w, 'Fă-mi un plan pentru Evaluarea Națională'), /Am făcut planul.*Săptămâna aceasta: greșelile și întrebări din ce ai lucrat/);
+  assert.match(spune(w, 'Planul meu'), /Evaluarea Națională/);
+  assert.match(spune(w, 'am test peste 3 zile la procente'), /Am făcut planul/); assert.match(spune(w, 'Planul meu'), /Procente/); assert.ok(buton(w, 'Evaluarea Națională'));
+  assert.equal(w.Antrenor.planuri().length, 1); const doua = w.Antrenor.planuri(null, true); assert.equal(doua.length, 2); assert.deepEqual([doua[1].app, doua[1].n], ['matematica', 'Evaluarea Națională']);
+  assert.match(spune(w, 'Șterge planul'), /Am șters planul/); assert.ok(w.localStorage.getItem('plan:matematica-ev'));
+  spune(w, 'Șterge planul pentru Evaluarea Națională'); assert.equal(w.localStorage.getItem('plan:matematica-ev'), null);
+});
+test('evaluarea: data schimbată mută planul, data trecută îl închide', () => {
+  const w = cuEv(100); spune(w, 'Fă-mi un plan pentru Evaluarea Națională');
+  w.Antrenor.EVALUARI.matematica.zi = peste(60); spune(w, 'Evaluarea Națională'); assert.equal(JSON.parse(w.localStorage.getItem('plan:matematica-ev')).t, peste(60));
+  w.Antrenor.EVALUARI.matematica.zi = peste(-1); assert.match(spune(w, 'Evaluarea Națională'), /Nu știu încă data următoare/); assert.equal(w.localStorage.getItem('plan:matematica-ev'), null);
+});
+test('evaluarea: fără cfg.evaluare, „simulare” rămâne a aplicației, iar evaluarea e un test obișnuit', () => {
+  const w = porneste(); assert.doesNotMatch(spune(w, 'fă-mi o simulare'), /Simulare cu ceas/); const t = spune(w, 'evaluarea națională'); assert.match(t, /Când e testul/); assert.doesNotMatch(t, /la națională/); assert.match(spune(w, 'am evaluarea națională peste 3 zile'), /Din ce e testul/);
+});
+test('simularea: ceas, corectare, notă păstrată, lecțiile de repetat, pasul bifat', () => {
+  const w = cuEv(10); spune(w, 'Fă-mi un plan pentru Evaluarea Națională'); assert.match(out(w).textContent, /simulare de 60 de minute/);
+  buton(w, '20 de minute').click();
+  const f = w.document.querySelector('.rb-sim'), b = t => [...f.querySelectorAll('button')].find(x => x.textContent.includes(t));
+  assert.ok(f); assert.ok(w.document.querySelector('.helper-pop').hidden); assert.match(f.textContent, /Mai ai 20 min/); assert.match(f.textContent, /Întrebarea 1 din 10/);
+  assert.match(spune(w, 'Dă-mi un indiciu'), /test/); w.Robotel.close();
+  while (b('Înainte')) b('Înainte').click(); b('Termină').click();
+  assert.match(f.textContent, /nota 1\.00/); assert.match(f.textContent, /De repetat întâi/);
+  const s = JSON.parse(w.localStorage.getItem('sim:matematica')); assert.equal(s.l.length, 1); assert.deepEqual([s.l[0].m, s.l[0].n, s.l[0].z], [20, 10, peste(0)]);
+  assert.ok(!JSON.parse(w.localStorage.getItem('plan:matematica-ev')).p[0].ok); // cea scurtă nu ține loc de cea întreagă
+  b('Închide').click(); assert.equal(w.document.querySelector('.rb-sim'), null);
+  assert.match(spune(w, 'Evaluarea Națională'), /Notele tale: 1,00/);
+  buton(w, 'Simulare de 60').click(); const f2 = w.document.querySelector('.rb-sim'), b2 = t => [...f2.querySelectorAll('button')].find(x => x.textContent.includes(t));
+  while (b2('Înainte')) b2('Înainte').click(); b2('Termină').click(); assert.match(f2.textContent, /La fel ca acum/); assert.equal(JSON.parse(w.localStorage.getItem('plan:matematica-ev')).p[0].ok, 1);
+});
+test('simularea: închisă la mijloc se continuă, iar după ce trece timpul se corectează cu ce s-a răspuns', () => {
+  const w = cuEv(100); spune(w, 'Evaluarea Națională'); buton(w, '20 de minute').click();
+  const o = w.document.querySelector('.rb-sim .opt'), i = w.document.querySelector('.rb-sim input.txt'); if (o) o.click(); else { i.value = '100'; i.dispatchEvent(new w.Event('input', { bubbles: true })); }
+  w.document.querySelector('.rb-sim-cap button').click(); assert.equal(w.document.querySelector('.rb-sim'), null);
+  assert.match(spune(w, 'Evaluarea Națională'), /Ai o simulare începută\./); buton(w, 'Continuă simularea').click(); assert.match(w.document.querySelector('.rb-sim').textContent, /Mai ai 20 min/);
+  w.document.querySelector('.rb-sim-cap button').click();
+  const x = JSON.parse(w.sessionStorage.getItem('sim-acum:matematica')); x.pana = Date.now() - 1000; w.sessionStorage.setItem('sim-acum:matematica', JSON.stringify(x));
+  assert.match(spune(w, 'Evaluarea Națională'), /timpul ei s-a terminat/); buton(w, 'Vezi corectarea').click();
+  assert.match(w.document.querySelector('.rb-sim').textContent, /Timpul s-a terminat/); assert.equal(w.sessionStorage.getItem('sim-acum:matematica'), null); assert.equal(JSON.parse(w.localStorage.getItem('sim:matematica')).l[0].m, 20);
+});
