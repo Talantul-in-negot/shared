@@ -391,6 +391,9 @@
     ['exercitiu', new RegExp('^(?:(?:vreau|hai|as vrea) )?(?:sa )?(?:exersez|exersam|ma antrenez)(?: ceva)?' + DESPRE + POLITE)],
     // „întreabă-mă tu”, „ascultă-mă la verb”: robotelul pune întrebări în fereastra lui (antrenor.v1.js); fără antrenor, ca „vreau să exersez”
     ['intreaba', new RegExp('^(?:mai |hai |te rog )*(?:(?:intreaba|testeaza|verifica|asculta|examineaza) ma(?: tu| si| ceva| iar)*|(?:pune mi|da mi|vreau|inca|alte)(?: inca| alte)?(?: \\d+| cinci| zece| cateva| niste| o)? intrebar(?:i|e)|continua intrebarile)' + DESPRE + POLITE)],
+    // „Găsește greșeala”, „hai să căutăm greșeala la fracții”; „fișă de tipărit”, „fă-mi o fișă la verb” (antrenor.v1.js)
+    ['gaseste', new RegExp('^' + VREAU + '(?:hai )?(?:sa )?(?:gasesc|gaseste|gasim|gasi|caut|cauta|cautam) (?:o )?(?:greseala|greselile|greseli)' + DESPRE + POLITE)],
+    ['fisa', new RegExp('^' + VREAU + '(?:(?:hai )?(?:sa )?(?:tiparesc|tipareste|printez|printeaza|fac)(?: mi)? )?(?:un |o |niste |alta )?(?:fisa|fise|exercitii pe hartie|intrebari pe hartie)(?: noua)?(?! (?:de|cu) (?:lectura|personaj\\w*|observ\\w*))(?: de (?:lucru|tiparit|printat|exercitii|intrebari))?(?: cu \\d+ (?:de )?(?:intrebari|exercitii))?' + DESPRE + POLITE)],
     ['greseala', /^(dar |si |explica mi |arata mi |nu inteleg |spune mi )?((de ce|unde|cu ce|ce|cum) (e|este|am|era|a fost) (asta |aici |raspunsul (meu )?)?gresit[ao]?( (eu|aici|asta|la (asta|aceasta|intrebarea asta|exercitiul asta)))*|de ce nu (e|este|era) (asta |raspunsul (meu )?)?(bine|bun|corect)( (asta|aici|raspunsul( meu)?|cum am scris|ce am scris))*|(care (e|este) |ce )?greseala (mea|asta|am facut))( robotel\w*)?$/],
     // „Evaluarea Națională”, „când e evaluarea națională”, „fă-mi o simulare” (antrenor.v1.js, în aplicațiile cu cfg.evaluare)
     ['evaluare', new RegExp('\\bevaluar(?:e|ea|ii) nationala\\b|^' + VREAU + '(?:(?:hai )?(?:sa )?(?:fac|facem|incep|dau) )?(?:o )?simulare(?: scurta| de \\d+ (?:de )?minute)?' + POLITE)],
@@ -974,6 +977,7 @@
       poateIndicii() ? 'îți dau un indiciu când te blochezi la un exercițiu' : null,
       antrenor && antrenor.sugestii().length ? 'îți pun întrebări și îți arăt unde ai greșit' : null,
       antrenor && antrenor.sugestii().length ? 'îți fac un plan pe zile când ai ' + (cfg.testul || 'test') + ': scrie „am ' + (cfg.testul || 'test') + ' vineri la” și ce ai de învățat' : null,
+      antrenor && antrenor.sugestii().length ? 'îți fac o fișă de tipărit: scrie „fișă la” și numele lecției' : null,
       appStat() || cfg.pasi ? 'îți spun ce ar fi bine să repeți' : null,
     ].filter(Boolean);
     const sunt = 'Sunt un program, nu o persoană, și nu îți fac tema în locul tău.';
@@ -998,7 +1002,7 @@
             cardul(h('p', {}, 'Scrie un singur termen sau alege:'), x && !x.test && !x.gata ? intreaba('Dă-mi un indiciu') : null, acumBtn, ...incearca(6)));
         }
         case 'exercitiu': case 'exemplu': case 'simplu': return continua(ce, q);
-        case 'rezumat': return antrenor ? antrenor.raspunde(ce, q, despreCe(ce, q)) : null;
+        case 'rezumat': case 'gaseste': case 'fisa': return antrenor ? antrenor.raspunde(ce, q, despreCe(ce, q)) : null;
         case 'plictisit': {
           const obosit = /obosit|pauza/.test(norm(q)), joc = antrenor && antrenor.sugestii().includes('Întreabă-mă tu') && !(curenta() || {}).test;
           return { noduri: [cardul(h('p', {}, obosit ? 'Atunci fă o pauză adevărată: ridică-te, bea apă, mișcă-te vreo zece minute. După pauză se învață mai ușor.' : 'Se întâmplă. Hai să schimbăm ceva: puțin și repede, apoi gata.')),
@@ -1026,7 +1030,7 @@
           const p = pasii(); if (!p.length) return null;
           return da(cardPas(p[0]), p[1] ? h('p', { class: 'helper-kind' }, 'Sau:') : null, p[1] ? cardPas(p[1]) : null);
         }
-        case 'mut': return cfg.progres === false ? null : da(cardul(h('p', {}, cfg.progres || 'Progresul stă în browserul de pe acest dispozitiv. Ca să îl muți, deschide statisticile și apasă „Salvează progresul”. Trimite-ți fișierul, apoi pe celălalt dispozitiv apasă „Încarcă progres”.'), deschideStat()));
+        case 'mut': return cfg.progres === false ? null : da(cardul(h('p', {}, cfg.progres || 'Progresul stă în browserul de pe acest dispozitiv. Ca să îl muți, deschide statisticile și apasă „Mută pe alt aparat”. Trimite-ți linkul și deschide-l acolo.'), deschideStat()));
         case 'sterg': return !cfg.sterge && !appStat() ? null : da(cardul(h('p', {}, cfg.sterge || 'În ecranul de statistici, butonul „Șterge statisticile” șterge răspunsurile și greșelile din această aplicație. Punctele și insignele rămân. Nu se poate anula.'), deschideStat()));
         case 'fara': return da(...listaFara());
       }
@@ -1114,7 +1118,7 @@
       // („încă un exemplu” după un cuvânt ține tot de discuție; „exemplu” singur poate fi cuvântul de tradus)
       const continuare = cuTeme && !!TEMA && /^(exemplu|exercitiu|simplu|intreaba)$/.test(ce) && /\s/.test(q);
       // cererile de mai multe cuvinte pentru antrenor nu sunt cuvinte de tradus
-      const alAntrenorului = !!antrenor && (!!asteptat || (/^(intreaba|plan|evaluare|rezumat|plictisit)$/.test(ce) && /\s/.test(q)));
+      const alAntrenorului = !!antrenor && (!!asteptat || (/^(intreaba|plan|evaluare|gaseste|fisa|rezumat|plictisit)$/.test(ce) && /\s/.test(q)));
       let r = ce && (!cfg.aplicatiaIntai || ce === 'pericol' || ce === 'trist' || continuare || alAntrenorului) ? zilnic(ce, q) : null;
       if (!r && !ce && !st) { r = calculul(q); if (r) { const t = pregateste(r.tema); TEMA = t && (t.exercitiu || t.rezolvate.length) ? t : null; } else r = diferentaDintre(q, aplicatia) || peste(q); if (r && r.tema && TEMA) { const m = maiDeparte(TEMA); if (m) r.noduri.push(m); } if (r && r.gasit === null && !r.tema && !(curenta() || {}).test) noteazaFara(q, locul()); }
       let alta = r ? null : cerut(q, locul());

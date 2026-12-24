@@ -398,7 +398,7 @@ test('importul respinge fișierele greșite și ignoră cheile nepermise sau val
   assert.equal(S.importaProgres({ de: 'talantul', v: 2, chei: {} }).ok, false);
   const rez = S.importaProgres({ de: 'talantul', v: 1, chei: { 'sb-token': '"x"', 'ci_pending_events': '[]', '__proto__': '{}', 'verbul-xp': 'nu e json', 'rom6-xp': '{"xp":1}', 'stat:ro': 5 } });
   assert.equal(rez.ok, true); assert.equal(rez.n, 1);
-  assert.deepEqual(Object.keys(mem), ['rom6-xp']);
+  assert.deepEqual(Object.keys(mem), ['rom6-xp', 'talantul-inainte']); // și copia de dinainte, ca să se poată pune la loc
   assert.equal(S.importaProgres({ de: 'talantul', v: 1, chei: { 'sb-token': '"x"' } }).ok, false);
 });
 
@@ -495,7 +495,7 @@ test('importul: un fișier meșterit nu poate aduce marcaje HTML sau valori de a
   for (const [k, v] of [['best_Ana', rau], ['best', '90'], ['best_Ana', { a: 1 }], ['best_Ana', 1000], ['prof_Ana', { xp: rau }], ['prof_Ana', { daily: { d: { x: [rau] } } }], ['xp_Ana', { zile: { serie: rau } }], ['st_Ana', { k: { w: rau } }],
     ['friends', { Ion: { x: rau } }], ['players', { length: 1 }], ['players', []], ['players', [1]], ['cur', 7], ['stat:ro', 'text'], ['rom6-v1', null]]) assert.equal(chei({ [k]: v }).ok, false, k + ' ' + JSON.stringify(v));
   const bune = { best_Ana: 95, players: ['Ana', 'I <3 U'], cur: 'Ana', prof_Ana: { xp: 10, badges: ['first'], last: '2026-12-1', daily: { d: '', done: false, sc: 0 } }, st_Ana: { 'be|I ___ here': { b: 1, d: 2, w: 0, n: 1 } }, 'xp_Ana': { xp: 10 }, friends: { Ion: { x: 5, b: 1, d: '2026-12-1' } }, 'rom6-xp': { xp: 3 } };
-  assert.deepEqual(chei(bune), { ok: true, n: 8 });
+  assert.deepEqual(chei(bune), { ok: true, n: 8, inapoi: true });
   assert.equal(chei({ best_Ana: rau, cur: 'Ana' }).n, 1); // restul fișierului se încarcă
 });
 

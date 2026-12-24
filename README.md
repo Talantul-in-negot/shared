@@ -144,8 +144,8 @@ Teste: `node --test tests/ghid.test.mjs`.
 Se încarcă înaintea motorului și cere `exercitii.v1.js`. Robotul îl găsește singur; fără el, totul merge ca înainte. Îl au `romana`, `matematica`, `ro`, `mate`, `fizica`, `engleza`, `germana`, `interviu` și `pian`. Ultimele trei își fac întrebările din datele lor: `robotQuiz.ts` (cuvintele lecției, întrebările pe categorii, piesele).
 
 ```html
-<script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=3"></script>
-<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js?v=26"></script>
+<script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=4"></script>
+<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js?v=27"></script>
 ```
 
 - **„Evaluarea Națională”** (doar cu `evaluare: 'romana'` sau `'matematica'` în `init`: `romana`, `ro`, `matematica`, `mate`, `fizica`) spune data probei, face un plan cu un pas pe săptămână și dă simulări cu ceas, de 20 sau 60 de minute (o întrebare la 2 minute), amestecate din lecțiile lucrate. Datele stau într-un singur loc, `EVALUARI` din `antrenor.v1.js`. **Cele pentru 2027 (18 și 19 mai) vin din proiectul de ordin din 17 decembrie 2026: când apare ordinul, verifică-le și scoate `proiect: true`**; planurile făcute se mută singure pe data nouă. Planul: `plan:<app>-ev`; notele simulărilor: `sim:<app>`; ambele intră în „Salvează progresul”.
@@ -153,6 +153,8 @@ Se încarcă înaintea motorului și cere `exercitii.v1.js`. Robotul îl găseș
 - **„Întreabă-mă tu”** pune 5 întrebări în fereastră, întâi din greșelile de repetat. Răspunsurile intră în statistici; o greșeală veche poartă `q.cheieStat`, ca să fie recunoscută.
 - **„Am test vineri la fracții”** împarte lecțiile pe zile: citit și exersat, apoi greșelile și un test de probă, apoi regulile pe scurt. Planul stă în `localStorage`, la `plan:<app>`, și intră în „Salvează progresul”. Amintirea apare o dată pe zi, numai când aplicația e deschisă.
 - **„Fă-mi un rezumat la fracții”** arată regulile lecției (`reguli` din set, altfel glosarul), apoi oferă întrebări din ea.
+- **„Găsește greșeala”** arată de trei ori câteva rânduri rezolvate, dintre care unul greșit; elevul îl găsește, apoi îl corectează. Rândurile vin din întrebările seturilor (răspunsul greșit e întâi cel dat chiar de elev). Cu `greseliCalcul: true` (`matematica`, `mate`) apar și calcule cu un pas greșit din `Calcul.greseli`. O aplicație cu exercițiul ei dă `gaseste: { text, buton, mergi }` (`engleza`). Întrebările făcute pe loc au `faraStat: true` și nu intră în statistici.
+- **„Fă-mi o fișă la fracții”** face o fișă de tipărit cu 10 sau 20 de întrebări, cu răspunsurile pe altă pagină. La „Evaluarea Națională” are butonul „Pe hârtie”.
 
 Pagina de start citește planurile cu `Antrenor.planuri()` și le pune în rezumatul pentru părinți: `Statistici.textSaptamana(data, { elev, planuri })`, text simplu cu ultimele 7 zile din toate aplicațiile (cifrele: `Statistici.saptamana(data)`). Teste: `node --test tests/antrenor.test.mjs`.
 
@@ -307,6 +309,18 @@ Recompense.aplica(stare, { tip: 'zi' }, o);                    // doar zilele la
 Fiecare apel întoarce `{ xp, nivelNou, insigne }`; aplicația le anunță cum vrea. `engleza` ține câte o stare pe elev, în `xp_<elev>`. La prima deschidere copiază progresul din `prof_<elev>`, iar `prof_<elev>` rămâne ținut la zi, ca rezervă și pentru clasament.
 
 Teste: `node --test tests/recompense.test.js`.
+
+## Progresul pe alt aparat (în `statistici.v1.js`)
+
+„📱 Mută pe alt aparat” din ecranul de statistici face un link spre pagina de start: `/#progres=` și progresul comprimat. Partea de după `#` nu ajunge la server, dar cine are linkul vede progresul. Pagina care îl primește cere confirmare, trece prin aceeași verificare ca fișierul (`importaProgres`) și păstrează progresul dinainte la `talantul-inainte`, pentru „↩ Pune la loc progresul dinainte”. Pagina de start trebuie să încarce `statistici.v1.js`.
+
+## Fără internet: `offline.v1.js` și `sw.js`
+
+```html
+<script src="https://talantul-in-negot.github.io/shared/offline.v1.js?v=1" defer></script>
+```
+
+Pornește service workerul site-ului, `sw.js` din depozitul `Talantul-in-negot.github.io`. O aplicație deschisă o dată merge apoi și fără internet. Cu internet, răspunsul vine mereu din rețea. O aplicație nouă intră și în lista `APLICATII` din `sw.js`. `germana`, `citim-impreuna` și `aplicatie-talant` au service workerul lor și nu îl folosesc pe acesta.
 
 ## Teste
 

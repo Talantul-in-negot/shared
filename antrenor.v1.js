@@ -4,6 +4,8 @@
  *   „Fă-mi un rezumat la fracții”  regulile lecției pe scurt, apoi întrebări din ea
  *   „Am test vineri la fracții”   împarte învățatul pe zile și amintește planul la deschiderea aplicației
  *   „Evaluarea Națională”  data probei, un plan pe săptămâni până atunci și simulări cu ceas din lecțiile lucrate
+ *   „Găsește greșeala”     arată o rezolvare cu un singur rând greșit; elevul îl găsește, apoi îl corectează
+ *   „Fă-mi o fișă la fracții”  întrebări de tipărit, cu răspunsurile pe altă pagină
  *
  * În aplicație, înaintea robotelului (are nevoie și de shared/exercitii.v1.js și shared/statistici.v1.js):
  *   <script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=3"></script>
@@ -13,6 +15,8 @@
  *        reguli = ce se recapitulează înainte de test, vazut = elevul a lucrat deja la el; fără „seturi” se folosește „exersari”
  *     planLectie: 'citește'   ce face elevul cu o lecție înaintea întrebărilor („învață cuvintele”, „exersează”)
  *     evaluare: 'romana'      la ce probă a Evaluării Naționale ține aplicația (EVALUARI, mai jos); fără ea, nimic despre evaluare
+ *     greseliCalcul: true     „Găsește greșeala” are și calcule cu un pas greșit (cere shared/calcul.v1.js)
+ *     gaseste: { text, buton, mergi }   aplicația are exercițiul ei „Găsește greșeala”: robotelul trimite acolo
  *     testul: 'test'          cum se numește proba în aplicație („interviu”)
  *     exercitii: { rich, plain, acelasiRaspuns, figura, laRaspuns, … } })   opțiunile playerului, ca în aplicație
  *
@@ -286,7 +290,28 @@
   .rb-sim-cap button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:99px;width:36px;height:36px;font-size:1.1rem;cursor:pointer}
   .rb-sim-corp{max-width:640px;margin:0 auto;padding:14px 16px 40px;box-sizing:border-box}
   :where(.rb-sim) :where(.btn){font:inherit;font-weight:700;padding:9px 14px;border:0;border-radius:10px;background:var(--accent,var(--pri,#2f6fd6));color:#fff;cursor:pointer}
-  :where(.rb-sim) :where(.big){font-size:1.6rem;font-weight:800}`;
+  :where(.rb-sim) :where(.big){font-size:1.6rem;font-weight:800}
+  .rb-rand{display:block}
+  .rb-sim-cap button.rb-lat{width:auto;padding:0 14px;font:inherit;font-weight:700;white-space:nowrap}
+  .rb-foaie{color-scheme:light;--ink:#111;--text:#111;--muted:#444;--card:#fff;--bg:#fff;--line:#999;background:#fff;color:#111;max-width:760px;margin:16px auto;padding:22px 26px;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;font-size:1rem;line-height:1.5}
+  .rb-foaie h3{margin:0 0 6px;font-size:1.2rem;font-weight:700;color:#111}
+  .rb-foaie>ol{list-style:decimal;margin:12px 0 0;padding-left:1.8em}
+  .rb-foaie>ol>li{margin:0 0 14px;break-inside:avoid}
+  .rb-foaie ol ol{list-style:lower-alpha;margin:4px 0 0;padding-left:1.8em}
+  .rb-foaie small{display:block;color:#444}
+  .rb-foaie svg,.rb-foaie img{max-width:100%;height:auto;max-height:240px}
+  .rb-linie{display:block;border-bottom:1px solid #777;height:1.9em}
+  .rb-scurt{display:inline-block;min-width:9em;border-bottom:1px solid #777}
+  .rb-doua{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-top:4px}
+  .rb-nume{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0}
+  @media print{
+    html.rb-tipar,html.rb-tipar body{background:#fff!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important}
+    html.rb-tipar body>*:not(.rb-fisa){display:none!important}
+    html.rb-tipar .rb-fisa{position:static!important;overflow:visible!important;background:#fff!important}
+    html.rb-tipar .rb-sim-cap{display:none!important}
+    html.rb-tipar .rb-foaie{border:0;margin:0;padding:0;max-width:none}
+    html.rb-tipar .rb-foaie+.rb-foaie{break-before:page}
+  }`;
 
   /* U = uneltele robotelului (vezi robotel.v2.js, „antrenorul”). Întoarce ce cheamă robotelul la întrebări, la deschidere și la „Ce fac acum?”. */
   function leaga(R, U) {
@@ -389,7 +414,7 @@
       const T = root.Exercitii;
       return [cardul(h('b', {}, j.bune + ' din ' + n + ' corecte.'), h('p', {}, j.bune === n ? 'Bravo, le știi pe toate!' : j.bune / n >= .6 ? 'Bine! Mai ai puțin de repetat.' : 'E bine că le-ai încercat. Uită-te la răspunsuri, apoi le mai repetăm.')),
         j.gresite.length ? cardul(fel('De repetat'), h('ul', { class: 'st-lista', style: 'margin:.2em 0 .4em 1.1em;padding:0;font-size:.9rem' }, j.gresite.map(q => h('li', {}, q.simplu ? q.q : deseneaza(q.qM || q.q), q.type === 'card' ? null : ' → ', q.type === 'card' ? null : q.simplu ? T.solutie(q) : deseneaza(T.solutie(q)))))) : null,
-        j.plan ? cardul(h('p', {}, 'Gata cu partea aceasta din plan.'), intreaba(j.plan === true ? 'Planul meu' : j.plan)) : cardul(j.despre ? null : intreaba('Încă 5 întrebări'), intreaba('Ce fac acum?'))].filter(Boolean);
+        j.plan ? cardul(h('p', {}, 'Gata cu partea aceasta din plan.'), intreaba(j.plan === true ? 'Planul meu' : j.plan)) : cardul(j.despre ? null : intreaba('Încă 5 întrebări'), poateGresi() && j.gresite.length < n ? intreaba(GASESTE) : null, intreaba('Ce fac acum?'))].filter(Boolean);
     }
     function intreabaMa(despre) {
       const t = laTest(); if (t) return t;
@@ -557,27 +582,38 @@
       return v.length >= 3 && v.reduce((t, s) => t + s.intrebari().length, 0) >= n ? { l: v, lucrate: true } : { l: toate, lucrate: false };
     }
     function intrebariSim(n) {
-      const rest = amesteca(lectiiSim(n).l).map(s => amesteca(s.intrebari().filter(q => q.type !== 'card')).map(q => Object.assign({}, q, { lectia: s.nume }))), luate = new Set(), out = [];
+      return amestecDin(lectiiSim(n).l, n);
+    }
+    // n întrebări, pe rând din fiecare lecție, fără dubluri; cuCarduri = și întrebările deschise
+    function amestecDin(l, n, cuCarduri) {
+      const rest = amesteca(l).map(s => amesteca(s.intrebari().filter(q => cuCarduri || q.type !== 'card')).map(q => Object.assign({}, q, { lectia: s.nume }))), luate = new Set(), out = [];
       while (out.length < n && rest.some(x => x.length)) for (const x of rest) if (x.length && out.length < n) { const q = x.pop(), k = cheieQ({ q }); if (!luate.has(k)) { luate.add(k); out.push(q); } }
       return amesteca(out);
     }
     const nota = x => x.toFixed(2).replace('.', ',');
-    function simulare(minute, continua) {
-      const items = continua ? continua.items : intrebariSim(Math.round(minute / MIN_INTREBARE)); if (!items.length) return;
+    // o fereastră peste toată pagina (simularea, fișa): Tab rămâne în ea, Escape o închide; o = { cap: butoane, clasa, iesi: () => rămâne? }
+    let FEREASTRA = null;
+    function fereastra(eticheta, titlu, corp, o = {}) {
       if (R.close) R.close();
-      const veche = root.document.querySelector('.rb-sim'); if (veche) veche.remove();
-      const inainte = root.document.activeElement, corp = h('div', { class: 'rb-sim-corp rb-joc' });
-      let terminat = false;
-      const inchide = () => { root.document.removeEventListener('keydown', tasta, true); fond.remove(); if (inainte && inainte.isConnected && inainte.focus) inainte.focus({ preventScroll: true }); };
-      const iesi = () => { if (terminat || root.confirm('Ieși din simulare? Răspunsurile rămân, dar timpul merge mai departe. O continui de la robotel: „' + NUME_EV + '”.')) inchide(); };
+      if (FEREASTRA) FEREASTRA();
+      const inainte = root.document.activeElement;
+      const inchide = () => { FEREASTRA = null; root.document.removeEventListener('keydown', tasta, true); fond.remove(); if (o.laInchidere) o.laInchidere(); if (inainte && inainte.isConnected && inainte.focus) inainte.focus({ preventScroll: true }); };
+      const iesi = () => { if (!o.iesi || o.iesi()) inchide(); };
       const tasta = e => { if (e.key === 'Escape') { e.preventDefault(); iesi(); return; }
-        if (e.key !== 'Tab') return; // Tab rămâne în fereastră
+        if (e.key !== 'Tab') return;
         const b = [...fond.querySelectorAll('button,input,select')].filter(x => !x.disabled), prim = b[0], ultim = b[b.length - 1], a = root.document.activeElement;
         if (e.shiftKey ? a === prim || !fond.contains(a) : a === ultim || !fond.contains(a)) { e.preventDefault(); (e.shiftKey ? ultim : prim).focus(); } };
       const x = h('button', { type: 'button', 'aria-label': 'Închide', onclick: iesi }, '✕');
-      const fond = h('div', { class: 'rb-sim', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Simulare' }, h('div', { class: 'rb-sim-cap' }, h('h2', {}, '📝 Simulare · ' + EV.proba), x), corp);
+      const fond = h('div', { class: 'rb-sim' + (o.clasa ? ' ' + o.clasa : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': eticheta }, h('div', { class: 'rb-sim-cap' }, h('h2', {}, titlu), ...(o.cap || []), x), corp);
       root.document.addEventListener('keydown', tasta, true);
-      root.document.body.append(fond);
+      root.document.body.append(fond); FEREASTRA = inchide;
+      return { inchide, x };
+    }
+    function simulare(minute, continua) {
+      const items = continua ? continua.items : intrebariSim(Math.round(minute / MIN_INTREBARE)); if (!items.length) return;
+      const corp = h('div', { class: 'rb-sim-corp rb-joc' });
+      let terminat = false;
+      const { inchide, x } = fereastra('Simulare', '📝 Simulare · ' + EV.proba, corp, { iesi: () => terminat || root.confirm('Ieși din simulare? Răspunsurile rămân, dar timpul merge mai departe. O continui de la robotel: „' + NUME_EV + '”.') });
       root.Exercitii.ruleaza(corp, items, Object.assign({}, optiuni(), { mod: 'test', pastreaza: cheieSim(), minute, continua, dinNou: null, laFinal: r => {
         terminat = true;
         const inaintea = simulari(app()).pop(); noteazaSimularea(app(), { z: cheia(new Date()), m: minute, ok: r.right, n: r.total, nota: r.nota });
@@ -630,13 +666,153 @@
       const intregi = Math.round(EV.minute / MIN_INTREBARE), L = lectiiSim(intregi), f = simulari(app());
       out.push(cardul(fel('Simulare cu ceas'), h('p', {}, (L.lucrate ? 'Întrebări amestecate din ' + plural(L.l.length, 'lecția lucrată', 'lecții lucrate') : 'Întrebări amestecate din toată aplicația') + ', fără indicii. ' + (L.lucrate ? '' : 'Unele pot fi din lecții pe care nu le-ai făcut încă. ') + 'Sunt din aplicație, nu subiecte oficiale.'),
         f.length ? h('p', {}, 'Notele tale: ' + f.slice(-4).map(x => nota(x.nota) + ' (' + dinCheie(x.z).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '') + ')').join(', ') + '.') : null,
-        ...(acum ? [] : [SCURTA, EV.minute].map(m => faAici('⏱ ' + m + ' de minute', () => simulare(m))))));
+        ...(acum ? [] : [SCURTA, EV.minute].map(m => faAici('⏱ ' + m + ' de minute', () => simulare(m)))),
+        faAici('🖨️ Pe hârtie', () => deschideFisa(L.l, intregi, NUME_EV + ' · ' + EV.proba))));
       out.push(h('div', {}, !p && zi ? intreaba('Fă-mi un plan pentru ' + NUME_EV) : null, p ? intreaba('Șterge planul pentru ' + NUME_EV) : null));
       return da(...out);
     }
     function saptamana(p, pas) {
       const seturi = seturile(), toate = seturi.flatMap(s => s.intrebari() || []), max = pas.f === 'recap' ? 5 : NUMAR_LECTIE, v = pas.f === 'recap' ? [] : vechi(4, toate), l = v.concat(noi(max - v.length, seturi, v.map(cheieQ)));
       return l.length ? incepe({ l, titlu: 'Plan', plan: NUME_EV, laFinal: () => gata(p, pas, idEv()) }) : null;
+    }
+
+    // ---------- „Găsește greșeala” ----------
+    /* Trei runde. Runda = câteva rânduri rezolvate, dintre care unul greșit: elevul îl găsește, apoi răspunde el corect.
+       Rândurile vin din întrebările aplicației (o clasificare, o potrivire sau trei întrebări din aceeași lecție) și, la matematică, din Calcul.greseli.
+       Răspunsul greșit e unul posibil: întâi cel pe care elevul l-a dat chiar el, altfel o altă variantă sau un număr apropiat. */
+    const GASESTE = 'Găsește greșeala', RUNDE = 3;
+    const T = () => root.Exercitii, textCurat = s => simplu(optiuni().plain ? optiuni().plain(s) : s);
+    let POATE = null; // aplicația are întrebări din care se poate face jocul (interviul are doar întrebări deschise)
+    const poateGresi = () => !!cfg.gaseste || (POATE != null ? POATE : (POATE = merge() && seturile().some(s => (s.intrebari() || []).some(q => q.type !== 'card' && (q.type !== 'fill' || altNumar(q))))));
+    // „15 cm” → „12 cm”: rezultatul altei operații cu numerele din enunț, semnul schimbat sau un număr vecin
+    function altNumar(q) {
+      const s = textCurat(q.show || (q.answers || [])[0]), n = numar(s); if (!n || n.fr) return null;
+      const e = (textCurat(q.q).match(/\d+(?:[.,]\d+)?/g) || []).map(x => parseFloat(x.replace(',', '.'))), [x, y] = e, v = n.v;
+      const alte = (v < 0 ? [-v] : []).concat(e.length === 2 ? amesteca([x + y, Math.abs(x - y), x * y, x / y]) : [], Number.isInteger(v) ? amesteca(Math.abs(v) > 9 ? [v + 10, v - 1, v + 1] : [v + 1, v + 2]) : [v * 10]);
+      for (const a of alte) {
+        if (!isFinite(a) || a === 0 || egale(a, v) || Math.abs(a * 100 - Math.round(a * 100)) > 1e-9) continue;
+        const t = s.replace(/[+-]?\d+(?:[.,]\d+)?/, String(+a.toFixed(2)).replace('.', ',')).replace(/-/g, /−/.test(q.show || q.answers[0]) ? '−' : '-');
+        if (!T().corect(q, t, optiuni().acelasiRaspuns)) return t;
+      }
+      return null;
+    }
+    // { rand: cum se arată răspunsul greșit, i: indicele variantei } sau null
+    function gresitul(q, ale) {
+      const al = ale.get(textul(q.q) + '|' + textul(T().solutie(q)));
+      if (q.type === 'fill') { const t = al && al !== '—' && !T().corect(q, al, optiuni().acelasiRaspuns) ? al : altNumar(q); return t ? { rand: t } : null; }
+      if (q.type && q.type !== 'mcq') return null;
+      const o = q.options.map((x, i) => i).filter(i => i !== q.answer && textul(q.options[i]) !== textul(q.options[q.answer])); if (!o.length) return null;
+      const i = al ? o.find(k => textul(q.options[k]) === textul(al)) : null, k = i != null ? i : amesteca(o)[0];
+      return { rand: { d: (q.optionsM || q.options)[k] }, i: k };
+    }
+    const alegeDin = (q, titlu, optiuni, bun) => ({ type: 'mcq', q: titlu, options: optiuni, answer: optiuni.indexOf(bun), why: q.why, whyM: q.whyM, faraStat: true });
+    function rundaDin(set, luate, ale) {
+      const figura = q => { try { const f = optiuni().figura; return !!(f && f(q)); } catch (e) { return true; } };
+      const l = amesteca(set.intrebari() || []).slice(0, 60).filter(q => q.type !== 'card' && !luate.has(textul(q.q) + T().solutie(q)) && textCurat(q.qM || q.q).length <= 180 && !figura(q)), forme = [];
+      const cl = l.find(q => q.type === 'classify' && q.items.length > 2 && q.categories.length > 1), po = l.find(q => q.type === 'match' && new Set(q.pairs.map(p => p[1])).size === q.pairs.length && q.pairs.length > 3);
+      if (cl) forme.push(() => {
+        const r = amesteca(cl.items.map((x, k) => k)).slice(0, 4), rau = Math.random() * r.length | 0, x = cl.items[r[rau]], alt = amesteca(cl.categories.filter((c, k) => k !== x.c))[0];
+        return { q: cl, cap: { d: cl.qM || cl.q }, rau, randuri: r.map((k, i) => [{ d: (cl.itemsM || [])[k] || cl.items[k].t }, ' → ', { d: i === rau ? alt : cl.categories[cl.items[k].c] }]),
+          corect: [{ d: (cl.itemsM || [])[r[rau]] || x.t }, ' → ', { d: cl.categories[x.c] }], refa: cl.categories.length > 2 ? alegeDin(cl, cl.q + ' Unde se potrivește „' + x.t + '”?', cl.categories.filter(c => c !== alt), cl.categories[x.c]) : null };
+      });
+      if (po) forme.push(() => { // perechea greșită ia explicația uneia care nu se vede, ca să nu apară de două ori
+        const r = amesteca(po.pairs.map((x, k) => k)), v = r.slice(0, 3), alt = po.pairs[r[3]][1], rau = Math.random() * 3 | 0, p = po.pairs[v[rau]], st = k => (po.leftM || [])[k] || po.pairs[k][0];
+        return { q: po, cap: { d: po.qM || po.q }, rau, randuri: v.map((k, i) => [{ d: st(k) }, ' → ', { d: i === rau ? alt : po.pairs[k][1] }]), corect: [{ d: st(v[rau]) }, ' → ', { d: p[1] }],
+          refa: alegeDin(po, po.q + ' Ce se potrivește cu „' + p[0] + '”?', v.filter(k => k !== v[rau]).map(k => po.pairs[k][1]).concat(p[1]), p[1]) };
+      });
+      let g = null; const q = l.find(y => (g = gresitul(y, ale)));
+      const vazute = new Set(q ? [textul(q.q)] : []), bune = q ? l.filter(y => { const k = textul(y.q); if (y === q || !/^(mcq|fill|tf)$/.test(y.type || 'mcq') || textCurat(T().solutie(y)).length > 90 || vazute.has(k)) return false; vazute.add(k); return true; }).slice(0, 2) : [];
+      if (bune.length === 2) forme.push(() => {
+        const rau = Math.random() * 3 | 0, r = bune.slice(); r.splice(rau, 0, q);
+        const raspuns = y => (y.type || 'mcq') === 'mcq' ? { d: (y.optionsM || y.options)[y.answer] } : { d: T().solutie(y) };
+        const fara = x => x.filter((o, k) => k !== g.i);
+        return { q, cap: 'Un elev a răspuns la trei întrebări. La una a greșit.', rau, randuri: r.map((y, i) => [h('span', { class: 'rb-rand' }, deseneaza(y.qM || y.q)), h('b', {}, '→ ', ...bucati([i === rau ? g.rand : raspuns(y)]))]), corect: [raspuns(q)],
+          refa: q.type === 'fill' ? q : q.options.length > 2 ? Object.assign({}, q, { options: fara(q.options), answer: q.answer - (g.i < q.answer ? 1 : 0) }, q.optionsM ? { optionsM: fara(q.optionsM) } : {}) : null };
+      });
+      if (!forme.length) return null;
+      const f = amesteca(forme)[0](); luate.add(textul(f.q.q) + T().solutie(f.q)); return f;
+    }
+    const bucati = l => l.map(x => x && x.d != null ? deseneaza(x.d) : x);
+    function rundeDe(seturi, ce) {
+      const r = rezumat(), f = s => String(s || '').replace(/\*\*/g, ''), ale = new Map((r ? r.deReluat : []).filter(g => g.a).map(g => [norm(f(g.q)) + '|' + norm(f(g.c)), f(g.a)]));
+      const luate = new Set(), out = [], rad = ce ? norm(ce).split(' ').filter(w => w.length > 2 && !R.stop.has(w)).map(w => R.stem(w)) : null;
+      const calc = cfg.greseliCalcul && root.Calcul ? amesteca((root.Calcul.greseli || []).filter(x => !rad || (rad.length && rad.every(w => (' ' + norm(x.tema)).includes(' ' + w))))) : [];
+      if (calc.length) { const c = calc[0].fa(Math.random); out.push({ cap: c.cerinta, rau: c.rau, randuri: c.pasi.map(p => [p]), refa: { type: 'fill', q: c.cerinta + (/[.?]$/.test(c.cerinta) ? '' : '.') + ' Scrie rezultatul corect.', answers: c.raspuns, why: c.deCe, faraStat: true, simplu: true } }); }
+      const l = amesteca(seturi); for (let i = 0; i < 12 && l.length && out.length < RUNDE; i++) { const x = rundaDin(l[i % l.length], luate, ale); if (x) out.push(x); }
+      return amesteca(out);
+    }
+    function gaseste(ce) {
+      if (cfg.gaseste) return da(cardul(h('p', {}, cfg.gaseste.text), actiune(cfg.gaseste.buton, cfg.gaseste.mergi)));
+      if (!merge() || !poateGresi()) return null;
+      const t = laTest(); if (t) return t;
+      const toate = seturile().filter(s => (s.intrebari() || []).length); let l;
+      if (ce) { l = potrivite(ce, toate).map(x => x.set); if (!l.length) return null; } else { l = lucrate(toate, Infinity); if (!l.length) l = toate.slice(0, 5); }
+      const r = rundeDe(l, ce); if (!r.length) return da(cardul(h('p', {}, 'Nu am destule întrebări pentru jocul acesta aici.'), intreaba('Întreabă-mă tu')));
+      JOC = null; return da(...runda({ l: r, i: 0, prima: 0, ce }));
+    }
+    function runda(j) {
+      if (j.i >= j.l.length) {
+        const n = j.l.length; U.react(j.prima === n ? 'happy' : 'ok');
+        return [cardul(h('b', {}, j.prima === n ? 'Le-ai găsit pe toate din prima!' : 'Ai găsit ' + j.prima + ' din ' + n + ' din prima.'), h('p', {}, 'Când îți verifici tema, caută la fel: rând cu rând, ca și cum ar fi a altcuiva.'),
+          intreaba(j.ce ? GASESTE + ' la ' + j.ce : GASESTE), intreaba('Întreabă-mă tu'))];
+      }
+      const x = j.l[j.i], sub = h('div', { class: 'rb-joc' }), stare = h('p', { role: 'status', class: 'helper-kind' }, 'Apasă rândul greșit.');
+      const mai = h('button', { type: 'button', class: 'btn rb-act', onclick: () => { j.i++; U.say(null, runda(j)); } }, j.i === j.l.length - 1 ? 'Vezi rezultatul' : 'Următoarea →');
+      const arata = n => setTimeout(() => { if (n.isConnected && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }, 0);
+      let gresite = 0;
+      const b = x.randuri.map((r, i) => h('button', { type: 'button', class: 'opt', onclick: () => {
+        if (i !== x.rau) { gresite++; b[i].disabled = true; b[i].classList.add('ok'); stare.textContent = 'Rândul acesta e corect. Mai caută.'; return; }
+        b.forEach(y => { y.disabled = true; }); b[i].classList.add('bad'); if (!gresite) j.prima++;
+        stare.textContent = gresite ? 'Aici era greșeala.' : '✓ Da, aici e greșeala!'; U.react('happy');
+        if (!x.refa) { sub.append(cardul(h('p', {}, h('b', {}, 'Corect: '), ...bucati(x.corect)), x.q.why ? h('p', {}, deseneaza(x.q.whyM || x.q.why)) : null, mai)); arata(sub); return; }
+        mai.hidden = true;
+        const o = x.refa.simplu ? {} : x.refa.faraStat ? { rich: optiuni().rich, plain: optiuni().plain } : optiuni();
+        Object.keys(o).forEach(k => o[k] === undefined && delete o[k]);
+        sub.append(h('div', { class: 'helper-card' }, fel('Acum corectează-l'), ...T().intrebare(x.refa, Object.assign({}, o, { dupaFb: () => { mai.hidden = false; arata(mai); } })), h('div', { class: 'row' }, mai))); arata(sub);
+      } }, ...bucati(r)));
+      return [h('div', { class: 'helper-card rb-joc' }, fel(GASESTE + ' · ' + (j.i + 1) + ' din ' + j.l.length), h('p', {}, h('b', {}, ...bucati([x.cap]))), ...b, stare), sub];
+    }
+
+    // ---------- fișa de tipărit ----------
+    const LITERE = 'abcdefghijklmnopqrstuvwxyz';
+    function fisa(ce) {
+      if (!merge()) return null;
+      const toate = seturile().filter(s => (s.intrebari() || []).length); let l, din;
+      if (ce) { l = potrivite(ce, toate).map(x => x.set); if (!l.length) return null; din = l.length === 1 ? l[0].nume : mare(ce); }
+      else { const v = lucrate(toate, Infinity); l = v.length ? v : toate; din = v.length ? 'din ce ai lucrat' : 'din toată aplicația'; }
+      if (!l.length) return null;
+      const n = l.reduce((k, s) => k + s.intrebari().length, 0), cate = [10, 20].filter(k => k <= n);
+      return da(cardul(fel('Fișă de tipărit · ' + din), h('p', {}, 'Întrebările pe o foaie, răspunsurile pe alta.' + (ce ? '' : ' Vrei o anumită lecție? Scrie „fișă la” și numele ei.')),
+        ...(cate.length ? cate : [n]).map(k => faAici('🖨️ ' + deIntrebari(k), () => deschideFisa(l, k, ce ? din : '')))));
+    }
+    function deschideFisa(l, n, titlu) {
+      const corp = h('div', { class: 'rb-foi' }), html = root.document.documentElement;
+      const umple = () => corp.replaceChildren(...foile(amestecDin(l, n, true), titlu));
+      const lat = (t, f) => h('button', { type: 'button', class: 'rb-lat', onclick: f }, t);
+      umple(); html.classList.add('rb-tipar');
+      const f = fereastra('Fișă de tipărit', 'Fișă', corp, { clasa: 'rb-fisa', cap: [lat('↻ Altele', umple), lat('🖨️ Tipărește', () => { try { root.print(); } catch (e) { /* fără tipărire */ } })], laInchidere: () => html.classList.remove('rb-tipar') });
+      f.x.focus();
+    }
+    function foile(items, titlu) {
+      const o = optiuni(), rich = s => o.rich ? o.rich(s) : root.document.createTextNode(String(s)), linii = k => Array.from({ length: k }, () => h('span', { class: 'rb-linie' })), scurt = () => h('span', { class: 'rb-scurt' });
+      const r = items.map(q => { // [ce se vede sub întrebare, răspunsul]
+        const tip = q.type || (q.options ? 'mcq' : 'fill');
+        if (tip === 'mcq') { const v = amesteca(q.options.map((x, k) => k)), m = q.optionsM || q.options; return [h('ol', {}, ...v.map(k => h('li', {}, rich(m[k])))), [LITERE[v.indexOf(q.answer)] + ') ', rich(m[q.answer])]]; }
+        if (tip === 'tf') return [h('div', {}, '☐ Adevărat\u00a0\u00a0\u00a0 ☐ Fals'), [q.answer ? 'Adevărat' : 'Fals']];
+        if (tip === 'match') {
+          const v = amesteca(q.pairs.map((x, k) => k));
+          return [h('div', { class: 'rb-doua' }, h('div', {}, ...q.pairs.map((p, k) => h('div', {}, '____ ', rich(q.leftM ? q.leftM[k] : p[0])))), h('div', {}, ...v.map((k, i) => h('div', {}, LITERE[i] + ') ', rich(q.pairs[k][1]))))),
+            q.pairs.map((p, k) => h('div', {}, LITERE[v.indexOf(k)] + ') ', rich(p[0]), ' → ', rich(p[1])))];
+        }
+        if (tip === 'classify') return [h('div', {}, h('small', {}, 'Grupe: ', ...q.categories.flatMap((c, k) => [k ? ' · ' : '', rich(c)])), ...q.items.map((x, k) => h('div', {}, rich(q.itemsM ? q.itemsM[k] : x.t), ' ', scurt()))),
+          q.categories.map((c, k) => { const e = q.items.map((x, i) => x.c === k ? i : -1).filter(i => i >= 0); return e.length ? h('div', {}, h('b', {}, rich(c)), ': ', ...e.flatMap((i, z) => [z ? ', ' : '', rich(q.itemsM ? q.itemsM[i] : q.items[i].t)])) : null; }).filter(Boolean)];
+        if (tip === 'card') return [h('div', {}, ...linii(4)), [q.arata ? q.arata() : rich(q.a)]];
+        return [h('div', {}, q.hint ? h('small', {}, q.hint) : null, ...(/_{3}/.test(q.qM || q.q) ? [] : linii(1))), [rich(T().solutie(q))]];
+      });
+      const fig = q => { try { return o.figura ? o.figura(q) : null; } catch (e) { return null; } };
+      const cap = t => h('h3', {}, t + (titlu ? ' · ' + titlu : ''));
+      return [h('div', { class: 'rb-foaie' }, cap('Fișă de lucru'), h('p', { class: 'rb-nume' }, h('span', {}, 'Nume: ', scurt()), h('span', {}, 'Data: ', scurt())), h('ol', {}, ...items.map((q, i) => h('li', {}, rich(q.qM || q.q), fig(q), r[i][0])))),
+        h('div', { class: 'rb-foaie' }, cap('Răspunsuri'), h('ol', {}, ...items.map((q, i) => h('li', {}, ...r[i][1], q.why ? h('small', {}, rich(q.whyM || q.why)) : null))))];
     }
 
     // ---------- ce cheamă robotelul ----------
@@ -654,6 +830,8 @@
         if (ce !== 'plan') ASTEPT = null;
         if (ce === 'plan') return plan(q);
         if (ce === 'evaluare') return evaluarea(q);
+        if (ce === 'gaseste') return gaseste(despre);
+        if (ce === 'fisa') return fisa(despre);
         if (ce === 'rezumat') return rezumatul(despre);
         if (ce === 'greseala') return ultimaGreseala();
         if (ce === 'intreaba' && merge()) return /^continua/.test(norm(q)) && inJoc() ? da(...jocul()) : intreabaMa(despre);
@@ -666,7 +844,7 @@
         return (pas ? [{ rang: 1.5, text: anunt(p, null, TEST) + ' Urmează: ' + descrie(p, pas) + '.', buton: '📅 Vezi planul', mergi: vezi('Planul meu') }] : [])
           .concat(pe ? [{ rang: 2.5, text: 'Pentru ' + NUME_EV + ', săptămâna aceasta: ' + descrieEv(pe) + '.', buton: '📅 ' + NUME_EV, mergi: vezi(NUME_EV) }] : []);
       },
-      sugestii: () => merge() ? ['Întreabă-mă tu', planul(app()) ? 'Planul meu' : 'Am un ' + TEST].concat(EV ? NUME_EV : []) : [],
+      sugestii: () => merge() ? ['Întreabă-mă tu', planul(app()) ? 'Planul meu' : 'Am un ' + TEST].concat(EV ? NUME_EV : [], poateGresi() ? GASESTE : [], 'Fișă de tipărit') : [],
       // o dată pe zi, la deschiderea aplicației: { text, buton, intreaba? } sau null; planul pentru evaluare, o dată la fiecare pas
       amintire() {
         const x = this.amintirePlan(); if (x || !merge()) return x;

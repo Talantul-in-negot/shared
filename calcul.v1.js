@@ -4,13 +4,15 @@
  *   <script src="https://talantul-in-negot.github.io/shared/calcul.v1.js?v=1"></script>
  *
  *   Calcul.raspunde(text) → { cerere, pasi: [text], rezultat, numere: [text], final: [text] } sau null (textul nu e un calcul)
+ *   Calcul.greseli → [{ tema, fa(rnd?) → { cerinta, pasi: [text], rau: indicele pasului greșit, raspuns: [acceptate], deCe } }]
+ *     rezolvări cu o greșeală obișnuită la clasa a VI-a, pentru „Găsește greșeala” (antrenor.v1.js); restul pașilor sunt corecți
  *
  * Doar logică pură (merge și în node). Numerele sunt fracții exacte (BigInt): 0,1 + 0,2 = 0,3, iar 1/3 rămâne 1/3.
  * Ce nu înțelege până la capăt lasă pe seama aplicației: mai bine niciun rezultat decât unul greșit.
  */
 (function (root) {
   'use strict';
-  if (typeof BigInt === 'undefined') { root.Calcul = { v: 1, raspunde: () => null }; return; } // browser foarte vechi
+  if (typeof BigInt === 'undefined') { root.Calcul = { v: 1, raspunde: () => null, greseli: [] }; return; } // browser foarte vechi
   const B = BigInt, ZERO = B(0), UNU = B(1), ZECE = B(10);
   const abs = a => a < ZERO ? -a : a;
   const cmmdc = (a, b) => { a = abs(a); b = abs(b); while (b) [a, b] = [b, a % b]; return a; };
@@ -222,7 +224,57 @@
     } catch (x) { return x === 'zero' ? { zero: true, cerere: fara, pasi: [], rezultat: null, numere: [], final: [] } : null; }
   }
 
-  const API = { v: 1, raspunde };
+  // ---------- „Găsește greșeala”: rezolvări în care un singur pas e greșit ----------
+  // După pasul greșit, calculul continuă corect din ce a ieșit: elevul caută unde s-a stricat, nu un rezultat ciudat.
+  const intre = (r, a, b) => a + Math.floor(r() * (b - a + 1)), una = (r, l) => l[Math.floor(r() * l.length)];
+  const m = n => n < 0 ? '−' + -n : String(n), mp = n => n < 0 ? '(' + m(n) + ')' : String(n), z = n => m(+n.toFixed(4)).replace('.', ',');
+  const pas = (a, b) => a + ' = ' + b, semn = n => n < 0 ? ' − ' + -n : ' + ' + n;
+  const greseli = [
+    { tema: 'ordinea operațiilor', fa(r) {
+      const p = intre(r, 2, 6), q = intre(r, 1, 4), b = intre(r, 2, 5), c = intre(r, 3, 6), d = intre(r, 1, 4), rau = intre(r, 0, 1), fara = `${p} + ${b} · ${c} − ${d}`, e = rau ? `(${p + q} − ${q}) + ${b} · ${c} − ${d}` : fara, x = (p + b) * c;
+      return { cerinta: 'Calculează: ' + e, pasi: (rau ? [pas(e, fara)] : []).concat(pas(fara, `${p + b} · ${c} − ${d}`), pas(`${p + b} · ${c} − ${d}`, `${x} − ${d}`), pas(`${x} − ${d}`, x - d)), rau, raspuns: [m(p + b * c - d)],
+        deCe: `Înmulțirea se face înaintea adunării: întâi ${b} · ${c} = ${b * c}, apoi ${p} + ${b * c} − ${d} = ${p + b * c - d}.` };
+    } },
+    { tema: 'fracții ordinare numere raționale', fa(r) {
+      const [b, d, n] = una(r, [[2, 3, 6], [3, 4, 12], [2, 5, 10], [3, 5, 15], [4, 5, 20]]), a = intre(r, 1, b - 1), c = intre(r, 1, d - 1), A = a * n / b, C = c * n / d, f = (x, y) => x + '/' + y, rau = una(r, [0, 2]);
+      const A2 = rau === 0 ? a : A, bun = fr(A + C, n), s = `${f(a, b)} + ${f(c, d)}`;
+      return { cerinta: 'Calculează: ' + s, pasi: [pas(f(a, b), f(A2, n)), pas(f(c, d), f(C, n)), pas(`${f(A2, n)} + ${f(C, n)}`, rau === 2 ? f(A + C, n + n) : f(A2 + C, n))], rau, raspuns: [catFr(bun), f(A + C, n)],
+        deCe: rau === 0 ? `Când schimbi numitorul, înmulțești și numărătorul cu același număr: ${f(a, b)} = ${f(A, n)}. Suma este ${f(A + C, n)}.` : `Când numitorii sunt egali, se adună doar numărătorii, iar numitorul rămâne ${n}: ${f(A, n)} + ${f(C, n)} = ${f(A + C, n)}.` };
+    } },
+    { tema: 'numere întregi', fa(r) {
+      const a = -intre(r, 4, 12), b0 = intre(r, 2, 9), b = b0 === -a ? b0 + 1 : b0, c = intre(r, 2, 9), rau = intre(r, 0, 2), e = `${m(a)} − (−${b}) + ${c}`;
+      const b2 = rau === 0 ? -b : b, s = rau === 1 ? a - b : a + b2, f = rau === 2 ? s - c : s + c;
+      return { cerinta: 'Calculează: ' + e, pasi: [pas(e, m(a) + semn(b2) + semn(c)), pas(m(a) + semn(b2) + semn(c), m(s) + semn(c)), pas(m(s) + semn(c), m(f))], rau, raspuns: [m(a + b + c)],
+        deCe: [`Minus înaintea unui număr negativ dă plus: −(−${b}) = +${b}.`, `${m(a)} + ${b} = ${m(a + b)}: semnele sunt diferite, așa că se scad modulele și rămâne semnul numărului cu modulul mai mare.`, `${m(a + b)} + ${c} = ${m(a + b + c)}: adunând un număr pozitiv, rezultatul crește.`][rau] + ` Rezultatul corect este ${m(a + b + c)}.` };
+    } },
+    { tema: 'puteri numere naturale', fa(r) {
+      const a = intre(r, 2, 5), [b, k] = una(r, [[2, 4], [2, 5], [3, 3], [4, 3], [10, 3]]), rau = intre(r, 0, 1), A = a + 4, x = rau === 0 ? A * 2 : A * A, y = rau === 1 ? b * k : b ** k;
+      return { cerinta: `Calculează: ${A}² + ${b}${SUS[k]}`, pasi: [pas(A + '²', x), pas(b + SUS[k], y), pas(`${x} + ${y}`, x + y)], rau, raspuns: [String(A * A + b ** k)],
+        deCe: `Puterea înseamnă înmulțire repetată, nu baza ori exponentul: ${rau ? b + SUS[k] + ' = ' + Array(k).fill(b).join(' · ') + ' = ' + b ** k : A + '² = ' + A + ' · ' + A + ' = ' + A * A}. Suma este ${A * A + b ** k}.` };
+    } },
+    { tema: 'numere zecimale raționale', fa(r) {
+      const a = una(r, [3, 7, 9]), b = una(r, [2, 3, 4, 6, 8]), c = una(r, [3, 5, 7, 9]), rau = una(r, [0, 2]), p = a * b / 100, q = c * 5 / 10, P = rau === 0 ? a * b / 10 : p, suma = P + q, S = rau === 2 ? p + q / 10 : suma;
+      return { cerinta: `Calculează: 0,${a} · 0,${b} + 0,5 · ${c}`, pasi: [pas(`0,${a} · 0,${b}`, z(P)), pas(`0,5 · ${c}`, z(q)), pas(`${z(P)} + ${z(q)}`, z(S))], rau, raspuns: [z(p + q)],
+        deCe: rau === 0 ? `Fiecare factor are o zecimală, deci produsul are două: 0,${a} · 0,${b} = ${z(p)}. Suma este ${z(p + q)}.` : `La adunare, virgula stă sub virgulă: ${z(p)} + ${z(q)} = ${z(p + q)}.` };
+    } },
+    { tema: 'procente rapoarte', fa(r) {
+      const p = una(r, [10, 20, 25, 30, 40]), t = una(r, [100, 200, 300, 400]), red = p * t / 100, rau = una(r, [0, 2]), R = rau === 0 ? red / 10 : red;
+      return { cerinta: `Un joc costă ${t} de lei și se ieftinește cu ${p}%. Cât costă acum?`, pasi: [pas(`${p}% din ${t}`, z(R) + ' lei'), `Reducerea este de ${z(R)} lei`, 'Prețul nou: ' + (rau === 2 ? pas(`${t} + ${z(R)}`, z(t + R) + ' lei') : pas(`${t} − ${z(R)}`, z(t - R) + ' lei'))], rau, raspuns: [String(t - red), t - red + ' lei', t - red + ' de lei'],
+        deCe: rau === 0 ? `${p}% din ${t} înseamnă ${p}/100 · ${t} = ${red}. Prețul nou este ${t} − ${red} = ${t - red} lei.` : `La ieftinire, reducerea se scade: ${t} − ${red} = ${t - red} lei.` };
+    } },
+    { tema: 'proporții rapoarte', fa(r) {
+      const c = intre(r, 2, 5), d = c + intre(r, 1, 4), k = intre(r, 2, 6), b = d * k, x = c * k, rau = una(r, [0, 2]), prod = b * c;
+      return { cerinta: `Află x din proporția x/${b} = ${c}/${d}`, pasi: rau === 0 ? [pas(`x · ${b}`, `${c} · ${d}`), pas(`x · ${b}`, c * d), pas('x', c * d + ' : ' + b)] : [pas(`x · ${d}`, `${b} · ${c}`), pas(`x · ${d}`, prod), pas('x', `${prod} · ${d} = ${prod * d}`)], rau, raspuns: [String(x)],
+        deCe: rau === 0 ? `Produsul extremilor este egal cu produsul mezilor: x · ${d} = ${b} · ${c}. De aici x = ${prod} : ${d} = ${x}.` : `Ca să afli factorul necunoscut, împarți produsul la celălalt factor: x = ${prod} : ${d} = ${x}.` };
+    } },
+    { tema: 'ecuații', fa(r) {
+      const a = intre(r, 2, 5), x = intre(r, 3, 9), b = intre(r, 1, 9), c = a * x + b, rau = una(r, [0, 2]), s = rau === 0 ? c + b : c - b;
+      return { cerinta: `Rezolvă ecuația ${a}x + ${b} = ${c}`, pasi: [pas(a + 'x', `${c} ${rau === 0 ? '+' : '−'} ${b}`), pas(a + 'x', s), pas('x', rau === 2 ? `${s} − ${a}` : `${s} : ${a}`)], rau, raspuns: [String(x), 'x = ' + x],
+        deCe: rau === 0 ? `Când trece în partea cealaltă, termenul își schimbă semnul: ${a}x = ${c} − ${b} = ${a * x}, deci x = ${x}.` : `${a}x înseamnă ${a} · x, deci se împarte: x = ${a * x} : ${a} = ${x}.` };
+    } },
+  ];
+
+  const API = { v: 1, raspunde, greseli };
   root.Calcul = API;
   if (typeof module === 'object' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

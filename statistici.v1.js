@@ -269,10 +269,37 @@
     const bune = Object.keys(o.chei).filter(k => PERMIS.test(k) && valoareBuna(k, o.chei[k]));
     if (!bune.length) return { ok: false, eroare: 'Fișierul nu conține progres de importat.' };
     const vechi = bune.map(k => [k, ls.getItem(k)]);
+    try { ls.removeItem(INAINTE); } catch (e) { /* nimic */ }
     try { bune.forEach(k => ls.setItem(k, o.chei[k])); }
     catch (e) { // întâi se eliberează tot locul, apoi se pun la loc valorile vechi (care încăpeau)
       try { bune.forEach(k => ls.removeItem(k)); vechi.forEach(([k, v]) => { if (v != null) ls.setItem(k, v); }); } catch (e2) { /* nimic */ } return { ok: false, eroare: 'Nu am putut salva (spațiu plin sau stocare blocată). Nimic nu s-a schimbat.' }; }
-    return { ok: true, n: bune.length };
+    // copia de dinainte, ca să se poată pune la loc; fără spațiu pentru ea, încărcarea rămâne bună
+    let inapoi = true; try { ls.setItem(INAINTE, JSON.stringify({ la: new Date().toISOString(), chei: Object.fromEntries(vechi) })); } catch (e) { inapoi = false; }
+    return { ok: true, n: bune.length, inapoi };
+  }
+  const INAINTE = 'talantul-inainte'; // nu e în PERMIS: nu pleacă pe alt aparat
+  function progresInainte() { try { const o = JSON.parse(depozit().getItem(INAINTE)); return o && eObiect(o.chei) ? o : null; } catch (e) { return null; } }
+  function puneLaLoc() {
+    const o = progresInainte(), ls = depozit(); if (!o) return false;
+    try { Object.keys(o.chei).filter(k => PERMIS.test(k)).forEach(k => { if (typeof o.chei[k] === 'string') ls.setItem(k, o.chei[k]); else ls.removeItem(k); }); ls.removeItem(INAINTE); return true; } catch (e) { return false; }
+  }
+  // câte răspunsuri cuprinde un progres: arată elevului dacă îl mută în direcția bună
+  const cateRaspunsuri = chei => Object.keys(chei || {}).filter(k => /^stat:/.test(k)).reduce((t, k) => { try { return t + (+JSON.parse(chei[k]).n || 0); } catch (e) { return t; } }, 0);
+
+  /* Progresul într-un link: textul comprimat stă după „#”, deci nu ajunge la niciun server, dar oricine are linkul îl poate vedea.
+     „z” = comprimat, „j” = necomprimat (browser fără CompressionStream). */
+  const MAX_TEXT = 2e7;
+  async function impacheteaza(text) {
+    let oct = new TextEncoder().encode(text), fel = 'j';
+    if (typeof CompressionStream === 'function') { oct = new Uint8Array(await new Response(new Blob([oct]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); fel = 'z'; }
+    let s = ''; for (let i = 0; i < oct.length; i += 8192) s += String.fromCharCode.apply(null, oct.subarray(i, i + 8192));
+    return fel + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  async function despacheteaza(cod) {
+    const oct = Uint8Array.from(atob(cod.slice(1).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    if (cod[0] === 'j') return new TextDecoder().decode(oct);
+    const cit = new Blob([oct]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), dec = new TextDecoder(); let t = '';
+    for (;;) { const { done, value } = await cit.read(); if (done) return t + dec.decode(); t += dec.decode(value, { stream: true }); if (t.length > MAX_TEXT) { cit.cancel(); throw new Error('prea mare'); } }
   }
 
   // ---------- graficul: progresul în timp ----------
@@ -311,7 +338,7 @@
     return v.n < 10 || a.n < 10 ? null : { acum: proc(a.ok, a.n), inainte: proc(v.ok, v.n) };
   }
 
-  const API = { v: 1, saptamana, textSaptamana, serie, vederi, comparatie, variante, reluare, exportaProgres, importaProgres, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
+  const API = { v: 1, saptamana, textSaptamana, serie, vederi, comparatie, variante, reluare, exportaProgres, importaProgres, progresInainte, puneLaLoc, impacheteaza, despacheteaza, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
   if (typeof document === 'undefined') { // în node: doar logica, pentru teste
     API.curenta = () => null; API.raspunde = () => null; API.deschide = () => {}; API.start = () => {}; API.are = () => false;
     if (typeof module !== 'undefined') module.exports = API;
@@ -330,7 +357,7 @@
       if (schimbat) scrie(curent, d);
     }
     document.addEventListener('exercitii:raspuns', e => {
-      const d = e.detail || {}, q = d.q || {};
+      const d = e.detail || {}, q = d.q || {}; if (q.faraStat) return; // întrebare făcută pe loc („Găsește greșeala”): nu e din aplicație, nu se repetă
       let s = null; try { s = cfg.sectiune ? cfg.sectiune(q) : (q.sectiune || q.sec || q.cat); } catch (x) { /* secțiunea rămâne „General” */ }
       let k = q.cheieStat || null; try { if (!k && cfg.cheie) k = cfg.cheie(q); } catch (x) { /* rămâne cheia implicită */ }
       log(curent, { e: eticheta, s, ok: d.ok, k, q: text(q.qM || q.q), c: text(d.sol), a: text(d.dat), v: variante(q, text) });
@@ -380,7 +407,7 @@
         const pe = perioade(r); if (pe) parti.push(h('p', {}, pe));
         if (r.prima) parti.push(h('p', {}, 'Numărate de la ' + dataRo(r.prima) + (r.completa ? '' : ' (zilele mai vechi nu se mai păstrează, dar totalul le include)') + '.'));
         if (r.peZile.length > 1) parti.push(h('p', {}, 'Pe zile: ' + r.peZile.map(z => dataRo(z.zi).replace(/ \d{4}$/, '') + ' ' + z.n + ' (' + z.ok + ' corecte)').join(' · ') + '.'));
-        parti.push(h('p', { class: 'helper-kind' }, '📱 Datele sunt de pe acest dispozitiv: le citesc din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Salvează progresul”, mai jos.'));
+        parti.push(h('p', { class: 'helper-kind' }, '📱 Datele sunt de pe acest dispozitiv: le citesc din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Mută pe alt aparat”, mai jos.'));
       }
       if (doarGreseli) {
         const lista2 = (tit, g) => parti.push(h('p', { class: 'helper-kind' }, tit + ' (' + g.length + ')'), g.length ? h('ul', { class: 'st-lista' }, ...g.slice(0, 5).map(z => h('li', {}, ...marcat(h, z.q), ...(z.c ? [' → ', ...marcat(h, z.c)] : []), z.n > 1 ? ' (de ' + z.n + ' ori)' : null))) : h('p', {}, 'Nicio greșeală. Bravo!'));
@@ -420,6 +447,8 @@
 .st-mut{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .st-mut button{border:2px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer}
 .st-mut small{flex-basis:100%;opacity:.8}
+.st-link{width:100%;box-sizing:border-box;margin-top:10px;padding:8px 10px;border-radius:10px;border:2px solid rgba(127,127,127,.5);background:transparent;color:inherit;font:inherit;font-size:.9rem}
+.st-acti button:disabled{opacity:.5;cursor:default}
 .st-card{background:rgba(127,127,127,.12);border-radius:14px;padding:12px 14px;margin:8px 0}
 .st-card b{display:block;font-size:1.05rem;margin-bottom:4px}
 .st-acti{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -509,7 +538,7 @@
     if (r.peZile.length > 1) {
       corp.push(...grafic(app, h, vedere, setV));
     } else corp.push(h('p', {}, h('small', {}, '📈 Graficul cu progresul în timp apare după a doua zi de exersat.')));
-    corp.push(h('p', { class: 'st-gol' }, '📱 Datele sunt de pe acest dispozitiv: sunt citite din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Salvează progresul”, mai jos.'));
+    corp.push(h('p', { class: 'st-gol' }, '📱 Datele sunt de pe acest dispozitiv: sunt citite din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Mută pe alt aparat”, mai jos.'));
     if (r.sectiuni.length) {
       corp.push(h('h3', {}, 'Pe secțiuni'));
       r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
@@ -543,7 +572,7 @@
       const b = [...fer.querySelectorAll('button')], prim = b[0], ultim = b[b.length - 1], a = document.activeElement;
       if (e.shiftKey ? a === prim || !fer.contains(a) : a === ultim || !fer.contains(a)) { e.preventDefault(); (e.shiftKey ? ultim : prim).focus(); } };
     inchideAcum = inchide;
-    const corp = h('div', { class: 'st-corp' }); let perioada = 'azi', vedere = null, reia = null;
+    const corp = h('div', { class: 'st-corp' }); let perioada = 'azi', vedere = null, reia = null, muta = false;
     function pornesteReluare() {
       const lista = rezumat(app).scadente.slice(0, 20).map(g => g.k);
       if (lista.length) { reia = { app, lista, i: 0, stiute: 0, nu: 0, arata: false, ales: null }; deseneaza(); }
@@ -594,17 +623,26 @@
         const cit = new FileReader();
         cit.onload = () => {
           let o = null; try { o = JSON.parse(String(cit.result)); } catch (e) { /* mesaj mai jos */ }
-          const n = o && o.chei && typeof o.chei === 'object' ? Object.keys(o.chei).length : 0;
-          if (!o || o.de !== 'talantul') { alert('Fișierul nu este un progres salvat din aplicațiile Talantul.'); return; }
-          const cand = o.la ? new Date(o.la).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' }) : 'o dată necunoscută';
-          if (!confirm('Încarci progresul salvat la ' + cand + ' (' + n + ' elemente)? Va înlocui progresul de pe acest dispozitiv și nu se poate anula.')) return;
-          const rez = importaProgres(o);
-          if (!rez.ok) { alert(rez.eroare); return; }
-          alert('Progresul a fost încărcat. Pagina se reîncarcă.'); location.reload();
+          primeste(o);
         };
         cit.readAsText(fis);
       };
       inp.click();
+    }
+    // „Mută pe alt aparat”: linkul se pregătește întâi, ca butoanele să copieze sau să trimită direct (telefonul cere asta)
+    function mutarea() {
+      const camp = h('input', { type: 'text', readonly: '', class: 'st-link', 'aria-label': 'Linkul cu progresul', value: 'Se pregătește…', onfocus: () => camp.select() }), stare = h('p', { role: 'status' }), lung = h('small', { hidden: '' }, 'Linkul e lung și unele aplicații de mesaje îl pot tăia. Dacă nu se deschide bine, folosește „Salvează progresul”.');
+      const copiaza = h('button', { type: 'button', class: 'pl', disabled: '', onclick: async () => {
+        try { await navigator.clipboard.writeText(camp.value); stare.textContent = '✓ Linkul e copiat. Lipește-l într-un mesaj către tine.'; } catch (e) { camp.focus(); camp.select(); stare.textContent = 'Linkul e selectat: copiază-l de aici.'; }
+      } }, '📋 Copiază linkul');
+      const trimite = navigator.share ? h('button', { type: 'button', disabled: '', onclick: () => { navigator.share({ title: 'Progresul meu', url: camp.value }).catch(() => {}); } }, '📤 Trimite') : null;
+      impacheteaza(JSON.stringify(exportaProgres())).then(c => {
+        camp.value = new URL('/', /^http/.test(location.href) ? location.href : 'https://talantul-in-negot.github.io/').href + '#progres=' + c;
+        [copiaza, trimite].forEach(b => { if (b) b.disabled = false; }); lung.hidden = c.length < 2e4;
+      }, () => { camp.value = ''; stare.textContent = 'Nu am putut face linkul. Folosește „Salvează progresul”.'; });
+      return [h('h3', {}, 'Mută progresul pe alt aparat'), h('div', { class: 'st-card' }, h('p', {}, '1. Copiază linkul și trimite-ți-l: pe e-mail sau într-un mesaj către tine.'), h('p', {}, '2. Deschide-l pe celălalt aparat, în browserul în care înveți.'), h('p', {}, '3. Confirmă. Progresul de acolo se înlocuiește cu acesta.')),
+        camp, h('div', { class: 'st-acti' }, copiaza, trimite, h('button', { type: 'button', onclick: () => { muta = false; deseneaza(); } }, '← Înapoi')), stare, lung,
+        h('small', {}, 'Cine are linkul poate vedea progresul, așa că nu îl trimite altcuiva. Progresul nu se mută singur mai departe: dacă înveți pe ambele aparate, mută-l din nou. Nu cuprinde contul din „Citim împreună” și nici baza aplicației de germană.')];
     }
     // după redesenare, focusul rămâne pe butonul cu același nume (sau pe primul), nu iese din fereastră
     function deseneaza() {
@@ -616,8 +654,10 @@
       const lista = aplicatii();
       const taburi = lista.length > 1 && !(o.app || curent) ? h('div', { class: 'st-tab' }, ...lista.map(x => h('button', { type: 'button', 'aria-pressed': String(x.app === app), onclick: () => { app = x.app; deseneaza(); } }, x.e))) : null;
       const r = rezumat(app);
-      const mut = h('div', { class: 'st-mut' }, h('button', { type: 'button', onclick: descarca }, '⬇ Salvează progresul'), h('button', { type: 'button', onclick: incarca }, '⬆ Încarcă progres'),
+      const mut = h('div', { class: 'st-mut' }, h('button', { type: 'button', onclick: () => { muta = true; deseneaza(); } }, '📱 Mută pe alt aparat'), h('button', { type: 'button', onclick: descarca }, '⬇ Salvează progresul'), h('button', { type: 'button', onclick: incarca }, '⬆ Încarcă progres'),
+        progresInainte() ? h('button', { type: 'button', onclick: inapoiLaVechi }, '↩ Pune la loc progresul dinainte') : null,
         h('small', {}, 'Fișierul se păstrează la tine; îl poți încărca pe alt telefon sau browser. Nu cuprinde contul din „Citim împreună” și nici baza aplicației de germană.'));
+      if (muta) { corp.replaceChildren(...mutarea()); return; }
       if (reia) { corp.replaceChildren(...sesiune().filter(Boolean)); return; }
       corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza, perioada, k => { perioada = k; }, pornesteReluare, vedere, k => { vedere = k; deseneaza(); }),
         r.n ? h('div', { class: 'st-jos' }, h('button', { type: 'button', onclick: () => window.print() }, '🖨️ Tipărește'),
@@ -630,6 +670,30 @@
     if (o.reia) pornesteReluare();
     fer.querySelector('.st-x').focus();
   }
+
+  // progresul venit dintr-un fișier sau dintr-un link: elevul vede ce înlocuiește, apoi confirmă
+  function primeste(o) {
+    if (!o || o.de !== 'talantul' || !eObiect(o.chei)) { alert('Acesta nu este un progres salvat din aplicațiile Talantul.'); return; }
+    const d = o.la ? new Date(o.la) : null, cand = d && !isNaN(d) ? d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' }) : 'o dată necunoscută';
+    const nr = n => plural(n, 'răspuns', 'răspunsuri');
+    if (!confirm('Încarci progresul salvat la ' + cand + '? Are ' + nr(cateRaspunsuri(o.chei)) + '. Pe acest aparat ai ' + nr(cateRaspunsuri(exportaProgres().chei)) + ', iar progresul de aici va fi înlocuit.')) return;
+    const rez = importaProgres(o);
+    if (!rez.ok) { alert(rez.eroare); return; }
+    alert('Progresul a fost încărcat.' + (rez.inapoi ? ' Dacă te răzgândești, îl găsești pe cel dinainte la statistici: „Pune la loc progresul dinainte”.' : '')); location.reload();
+  }
+  function inapoiLaVechi() {
+    const o = progresInainte(); if (!o || !confirm('Pui la loc progresul de dinainte de încărcarea din ' + new Date(o.la).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long' }) + '? Cel de acum se pierde.')) return;
+    if (puneLaLoc()) location.reload(); else alert('Nu am putut pune progresul la loc.');
+  }
+  // linkul de mutare deschis aici; dispare din adresă, ca o reîncărcare să nu întrebe iar
+  async function dinLink() {
+    const c = /^#progres=([zj][\w-]+)/.exec(location.hash); if (!c) return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    let o = null; try { o = JSON.parse(await despacheteaza(c[1])); } catch (e) { alert('Linkul cu progresul nu e întreg sau browserul e prea vechi. Încearcă din nou sau folosește fișierul de la „Salvează progresul”.'); return; }
+    primeste(o);
+  }
+  if (/^#progres=/.test(location.hash)) { if (document.readyState === 'complete') dinLink(); else addEventListener('load', dinLink); }
+  addEventListener('hashchange', dinLink);
 
   Object.assign(API, { start, are, raspunde, deschide });
   root.Statistici = API;
