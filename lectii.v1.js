@@ -16,7 +16,7 @@
     important: '★ Repere · ', dinExercitii: ' · din exercițiile manualului, nu din Repere', dinExercitiiScurt: ' · din exerciții',
     suport: 'Text-suport: ', indiciu: '', subsolFisa: '',
   };
-  window.Lectii = { v: 1, start, pasi: () => [], exerseaza: () => null, regula: () => null, tema: () => null, seturi: () => [], optiuni: () => ({}) }; // pasi … optiuni sunt pentru robotel; start() le umple
+  window.Lectii = { v: 1, start, pasi: () => [], exerseaza: () => null, regula: () => null, tema: () => null, seturi: () => [], notiuni: () => [], optiuni: () => ({}) }; // pasi … optiuni sunt pentru robotel; start() le umple
   function start(cfg) {
   const T = Object.assign({}, TEXTE, cfg.texte || {});
   const D = window.DATA || { units: [] };
@@ -649,6 +649,8 @@
   };
 
   // noțiunea despre care s-a întrebat: „dă-mi un exemplu”, „explică mai simplu”, „dă-mi un exercițiu” (vazute = câte exemple arată deja cardul)
+  // toate noțiunile, cu numele și explicația lor (robotelul: „diferența dintre … și …”)
+  Lectii.notiuni = () => D.units.flatMap(u => u.lessons.flatMap(l => (l.theory || []).map(t => ({ nume: plain(t.term), text: t.text }))));
   Lectii.tema = (t, l, vazute) => {
     const i = (l.theory || []).indexOf(t), are = (l.quiz || []).length, ale = x => x.examplesM || x.examples || [];
     // fără exemple proprii: ale unei noțiuni din aceeași lecție care vorbește despre ea („Verbul” → „Verbe predicative”)

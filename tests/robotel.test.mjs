@@ -83,3 +83,51 @@ test('compune: potrivirea doar din textul lecției e arătată pe scurt, ca nesi
   intreaba('cate ore are o zi', { nesigur: false }); assert.match(out(), /Am găsit asta/); assert.ok(vesel()); // aplicațiile unde textul e chiar răspunsul
   intreaba('xyzxyz'); assert.equal(spuse.at(-1), false); assert.ok(!vesel());
 });
+
+// ---------- diferențe, limite, calcule, citit cu voce tare ----------
+const spune = (w, q) => { w.Robotel.ask(q); return w.document.querySelector('[data-rb="raspuns"]').textContent; };
+const NOTIUNI = [['epitet', 'teorie', null, 'Epitetul arată o însușire.'], ['comparație', 'teorie', null, 'Comparația alătură doi termeni.'], ['raport procentual', 'teorie', null, 'Un raport cu numitorul 100.'], ['proporție', 'teorie', null, 'Egalitatea a două rapoarte.']];
+
+test('„diferența dintre X și Y” pune ambele explicații alături; dacă lipsește una, o spune', () => {
+  const w = porneste({ glosar: NOTIUNI });
+  assert.match(spune(w, 'Care e diferența dintre epitet și comparație?'), /Una lângă alta[^]*o însușire[^]*alătură doi termeni/);
+  const t = spune(w, 'diferența dintre raport și proporție'); assert.match(t, /doar una dintre ele/); assert.doesNotMatch(t, /numitorul 100/); // „raport procentual” e altceva
+});
+
+test('ce nu poate face: o spune, nu dă o lecție nepotrivită drept răspuns', () => {
+  const cunostinte = () => [{ tab: 't', term: 'Rezumatul scris', text: 'Rezumatul se scrie pe scurt.' }], w = porneste({ limba: true, cunostinte, glosar: NOTIUNI });
+  for (const q of ['cum se scrie s-au sau sau', 'ce parte de vorbire e frumos', 'conjugă verbul a merge', 'sinonim pentru frumos']) assert.match(spune(w, q), /Nu pot|nu pot|Nu am/, q);
+  assert.doesNotMatch(spune(w, 'cum se scrie s-au sau sau'), /Rezumatul/);
+  assert.match(spune(w, 'ce este epitetul'), /o însușire/);
+});
+
+test('calculatorul răspunde doar unde e încărcat și nu dezleagă exercițiul deschis', () => {
+  const cod = f => fs.readFileSync(path.resolve(import.meta.dirname, '..', f), 'utf8');
+  const w = porneste({ app: 'mate' }); w.eval(cod('calcul.v1.js'));
+  assert.match(spune(w, 'cât face 12 x 7'), /Rezultat: 84/);
+  w.eval(cod('exercitii.v1.js')); w.Exercitii.ruleaza(w.document.querySelector('main'), [{ type: 'fill', q: 'Cât face 12 · 7?', answers: ['84'] }], {});
+  assert.doesNotMatch(spune(w, 'cât face 12 x 7'), /84/);
+  assert.match(spune(porneste({ app: 'ro' }), 'cât face 12 x 7'), /Matematică/);
+});
+
+test('„m-am plictisit” primește ceva scurt de făcut, nu „nu am găsit”', () => assert.doesNotMatch(spune(porneste({}), 'm-am plictisit'), /Nu am găsit/));
+
+function cuVoce(voci, cfg) {
+  const w = new JSDOM('<!doctype html><body><main></main></body>', { url: 'https://exemplu.test/', runScripts: 'outside-only', pretendToBeVisual: true }).window; ferestre.push(w);
+  w.citite = []; w.oprit = 0; w.SpeechSynthesisUtterance = function (t) { this.text = t; };
+  w.speechSynthesis = { getVoices: () => voci, speak: u => w.citite.push(u), cancel: () => { w.oprit++; } };
+  w.eval(COD); w.Robotel.init(Object.assign({ treiD: false, glosar: NOTIUNI }, cfg)); return w;
+}
+const citeste = w => [...w.document.querySelectorAll('[data-rb="raspuns"] button')].find(b => /Citește/.test(b.textContent));
+test('citit cu voce tare: doar la apăsare, doar cu voce românească, oprit la închidere', () => {
+  const w = cuVoce([{ lang: 'ro-RO', name: 'x' }]); spune(w, 'epitet');
+  assert.equal(w.citite.length, 0); citeste(w).click(); assert.ok(w.citite.length); assert.match(w.citite.map(u => u.text).join(' '), /Epitetul arată o însușire/); assert.doesNotMatch(w.citite.map(u => u.text).join(' '), /Citește/);
+  w.Robotel.open(); const n = w.oprit; w.Robotel.close(); assert.ok(w.oprit > n);
+  const fara = cuVoce([{ lang: 'en-US', name: 'y' }]); spune(fara, 'epitet'); assert.equal(citeste(fara), undefined);
+  const inchis = cuVoce([{ lang: 'ro-RO', name: 'x' }], { voce: false }); spune(inchis, 'epitet'); assert.equal(citeste(inchis), undefined);
+});
+
+test('fără calculator, un calcul merge la Matematică înaintea cuvintelor aplicației', () => {
+  const w = porneste({ app: 'germana', aplicatiaIntai: true, raspunde: () => ({ noduri: [], gasit: true }) });
+  assert.match(spune(w, 'cât face 3+4'), /Matematică/); assert.doesNotMatch(spune(w, 'cum se spune 21'), /Matematică/);
+});

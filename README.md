@@ -128,6 +128,10 @@ Ce poate da aplicația în `init`, totul opțional:
 | `pot`, `progres`, `sterge` | textele ei: ce știe, cum se mută progresul, cum se șterge |
 | `aplicatiaIntai: true` | întâi răspunsul aplicației (`germana`: „bună ziua” e și un cuvânt de tradus) |
 | `indicii: true` | are exerciții proprii și cheamă `Robotel.intrebare({ q, mod, nod })` și `Robotel.raspuns({ q, ok, mod, dat })` (`engleza`); `dat` = ce a scris elevul, pentru „Unde e greșeala” |
+| `limba: true` sau `q => bool` | la „cum se scrie…”, „ce parte de vorbire e…” spune că nu poate analiza cuvinte și arată regulile (`romana`, `ro`) |
+| `notiuni: () => [{ nume, text }]` | noțiunile pentru „diferența dintre…”, dacă nu sunt în `glosar`; gata făcute în `Lectii.notiuni` |
+| `planLectie`, `testul` | cuvintele planului: „citește”, „învață cuvintele”; „test”, „interviu” |
+| `voce: false` | fără butonul „Citește” |
 | `app` | numele aplicației, când nu pornește `Statistici` |
 
 În aplicațiile de lecții, primele trei vin gata din `Lectii.pasi`, `Lectii.exerseaza` și `Lectii.regula`.
@@ -136,20 +140,28 @@ Teste: `node --test tests/ghid.test.mjs`.
 
 ### Antrenorul: `antrenor.v1.js`
 
-Se încarcă înaintea motorului și cere `exercitii.v1.js`. Robotul îl găsește singur; fără el, totul merge ca înainte. Îl au `romana`, `matematica`, `ro`, `mate`, `fizica` și `engleza`.
+Se încarcă înaintea motorului și cere `exercitii.v1.js`. Robotul îl găsește singur; fără el, totul merge ca înainte. Îl au `romana`, `matematica`, `ro`, `mate`, `fizica`, `engleza`, `germana`, `interviu` și `pian`. Ultimele trei își fac întrebările din datele lor: `robotQuiz.ts` (cuvintele lecției, întrebările pe categorii, piesele).
 
 ```html
-<script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=1"></script>
-<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js?v=24"></script>
+<script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=2"></script>
+<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js?v=25"></script>
 ```
 
 - **„Unde am greșit?”** compară răspunsul dat cu cel corect: semn, virgulă, unitate de măsură, literă, ordine, element lipsă din mulțime. Când diferența nu e sigură, arată doar cele două răspunsuri.
 - **„Întreabă-mă tu”** pune 5 întrebări în fereastră, întâi din greșelile de repetat. Răspunsurile intră în statistici; o greșeală veche poartă `q.cheieStat`, ca să fie recunoscută.
 - **„Am test vineri la fracții”** împarte lecțiile pe zile: citit și exersat, apoi greșelile și un test de probă, apoi regulile pe scurt. Planul stă în `localStorage`, la `plan:<app>`, și intră în „Salvează progresul”. Amintirea apare o dată pe zi, numai când aplicația e deschisă.
+- **„Fă-mi un rezumat la fracții”** arată regulile lecției (`reguli` din set, altfel glosarul), apoi oferă întrebări din ea.
 
 Pagina de start citește planurile cu `Antrenor.planuri()` și le pune în rezumatul pentru părinți: `Statistici.textSaptamana(data, { elev, planuri })`, text simplu cu ultimele 7 zile din toate aplicațiile (cifrele: `Statistici.saptamana(data)`). Teste: `node --test tests/antrenor.test.mjs`.
 
+### Calculatorul: `calcul.v1.js`
+
+Îl încarcă `mate`, `matematica` și `fizica`, înaintea motorului. „Cât face 3/4 + 1/2”, „20% din 50”, „compară 1/2 cu 2/3”, „transformă 72 km/h în m/s” primesc rezultatul exact, cu pașii. Dacă elevul are deschis un exercițiu cu aceleași numere, primește un indiciu, nu rezultatul; la test, nimic. Celelalte aplicații trimit la „Matematică”. Teste: `node --test tests/calcul.test.mjs`.
+
 ### Comune, fără cod în aplicații
+
+- **„Diferența dintre X și Y”** pune cele două explicații alături (din `notiuni` sau din glosar). Noțiunea trebuie să se numească chiar așa; dacă lipsește una, robotul o spune.
+- **Citit cu voce tare:** butonul „🔊 Citește” apare sub răspuns numai dacă dispozitivul are o voce românească. Folosește vocea dispozitivului, nu descarcă nimic. `voce: false` îl oprește (`engleza`, `germana`).
 
 - **Reacția robotului:** după fiecare răspuns care întoarce `gasit` (true/false), `ask()` pune singur robotul pe `happy` / `worry`. `laRaspuns: (gasit, q) => …` e cârligul aplicației pentru animațiile ei (de ex. mascota 2D).
 - **Salutul:** `salut: 'text'` (și opțional `salutNod: text => nod`) apare când panoul se deschide gol; nu pune clasa `answered`, deci sugestiile rămân la vedere.
@@ -208,6 +220,7 @@ Playerul comun de exerciții, folosit de `lectii.v1.js` (`romana`, `matematica`)
 | `fill` | `q`, `answers` (toate răspunsurile acceptate), `show`, `hint` opționale |
 | `match` | `q`, `pairs`: `[[stânga, dreapta], …]` |
 | `classify` | `q`, `categories`, `items`: `[{ t, c }]` (c = indexul categoriei) |
+| `card` | `q`, `a`, opțional `arata: () => nod`: întrebare deschisă, elevul vede răspunsul și spune singur dacă l-a știut |
 
 Opțional pe orice întrebare: `why` (explicația), versiunile marcate `qM`, `optionsM`, `whyM`, `leftM`, `itemsM`. Câmpurile proprii ale aplicației (`key`, `gen`, `figure` …) trec neatinse.
 

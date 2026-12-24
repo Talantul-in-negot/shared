@@ -268,3 +268,32 @@ test('câmpul de scris fără sfat nu afișează „undefined”', () => {
   }
   w.close();
 });
+
+test('rezumatul: regulile lecției, apoi întrebări din ea; fără reguli, explicațiile din glosar', () => {
+  const w = porneste({ cfg: { seturi: () => SETURI.map(s => ({ nume: s.nume, cap: s.cap, intrebari: () => s.intrebari, reguli: s.nume === 'Procente' ? () => [{ titlu: 'Procentul', text: 'p% = p/100' }] : undefined })) } });
+  assert.match(spune(w, 'fă-mi un rezumat la procente'), /Pe scurt · Procente[^]*p% = p\/100/); assert.ok(buton(w, 'Pune-mi întrebări despre procente'));
+  assert.match(spune(w, 'raport pe scurt'), /câtul a două numere/);
+});
+
+test('întrebări deschise (card): elevul vede răspunsul, spune dacă l-a știut, iar proba din plan nu dă notă', () => {
+  const carduri = [{ nume: 'Java', intrebari: () => Array.from({ length: 3 }, (x, i) => ({ type: 'card', q: 'Ce este ' + i + '?', a: 'Răspunsul ' + i, sec: 'Java' })) }];
+  const w = porneste({ cfg: { seturi: () => carduri, testul: 'interviu' } });
+  spune(w, 'Întreabă-mă tu'); assert.doesNotMatch(out(w).textContent, /Răspunsul \d/);
+  buton(w, 'Indiciu').click(); assert.match(out(w).textContent, /compară cu răspunsul/); assert.doesNotMatch(out(w).textContent, /Răspunsul \d/);
+  buton(w, 'Arată răspunsul').click(); assert.match(out(w).textContent, /Răspunsul \d/); buton(w, 'Încă nu').click(); assert.match(out(w).textContent, /îl mai repetăm/);
+  assert.equal(w.Statistici.rezumat('matematica').toateGresite, 1);
+  const cand = spune(w, 'cum mă pregătesc pentru interviu?'); assert.match(cand, /Când e interviul\?/); assert.doesNotMatch(cand, /la cum/);
+  assert.match(spune(w, 'am interviu mâine la Java'), /Mâine ai interviu la „Java”[^]*3 întrebări/); // setul are doar trei
+});
+
+test('greșeala păstrată cu textul tăiat își găsește întrebarea', () => {
+  const lung = 'Explică pe larg '.repeat(20).trim(), w = porneste({ cfg: { seturi: () => [{ nume: 'Java', intrebari: () => [{ type: 'card', q: lung + '?', a: 'Un răspuns foarte lung '.repeat(20).trim(), sec: 'Java' }, { type: 'card', q: 'Alta?', a: 'x', sec: 'Java' }] }] } });
+  spune(w, 'Întreabă-mă tu'); if (!out(w).textContent.includes('Explică')) { buton(w, 'Arată').click(); buton(w, 'L-am știut').click(); buton(w, 'Următoarea').click(); }
+  buton(w, 'Arată').click(); buton(w, 'Încă nu').click(); w.Robotel.close();
+  assert.match(spune(w, 'Întreabă-mă tu'), /Întrebarea 1 din 2 · din greșelile tale[^]*Explică pe larg/);
+});
+
+test('planul așteaptă materia: o întrebare nouă nu e luată drept materie', () => {
+  const w = porneste(); spune(w, 'am test peste 3 zile'); assert.match(spune(w, 'ce este un raport'), /câtul a două numere/); assert.equal(w.localStorage.getItem('plan:matematica'), null);
+  spune(w, 'am test peste 3 zile'); assert.match(spune(w, 'procente'), /Am făcut planul/);
+});

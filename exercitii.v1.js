@@ -6,6 +6,7 @@
  *   { type: 'fill', q, answers: [răspunsuri acceptate], show?: 'ce se afișează ca răspuns', hint? }
  *   { type: 'match', q, pairs: [[stânga, dreapta], ...] }
  *   { type: 'classify', q, categories: [...], items: [{ t: text, c: indexul categoriei }] }
+ *   { type: 'card', q, a: răspunsul, arata?: () => nod }  întrebare deschisă: vezi răspunsul, apoi spui singur dacă l-ai știut
  * Opțional: why (explicația), versiunile marcate qM, optionsM, whyM, leftM, itemsM, plus orice câmp propriu
  * al aplicației (key, gen, figure …), care trece neatins.
  *
@@ -23,7 +24,7 @@
 (function () {
   const TEXTE = {
     corect: '✓ Corect!', gresit: '✗ Nu chiar.', raspuns: ' Răspuns: ', verifica: 'Verifică', alege: '— alege —',
-    scrie: 'Scrie răspunsul…', adevarat: 'Adevărat', fals: 'Fals', intrebarea: (i, n) => `Întrebarea ${i} din ${n}`,
+    scrie: 'Scrie răspunsul…', arataRaspuns: 'Arată răspunsul', stiut: 'L-am știut', nestiut: 'Încă nu', deRepetat: 'În regulă, îl mai repetăm.', adevarat: 'Adevărat', fals: 'Fals', intrebarea: (i, n) => `Întrebarea ${i} din ${n}`,
     urmatoarea: 'Următoarea →', rezultat: 'Vezi rezultatul', inapoi: '← Înapoi', inainte: 'Înainte →', termina: '✓ Termină testul',
     goale: n => `Ai ${n} ${n === 1 ? 'întrebare' : 'întrebări'} fără răspuns. Termini oricum?`,
     testNou: '↺ Test nou', corectare: 'Corectare', taRaspuns: 'Răspunsul tău: ', corectul: 'Corect: ',
@@ -49,17 +50,20 @@
     fill: (q, v, same) => !gol(v) && q.answers.some(a => same ? same(v, a, q) : egal(a, v)),
     match: (q, v) => Array.isArray(v) && q.pairs.every((p, k) => v[k] === p[1]),
     classify: (q, v) => Array.isArray(v) && q.items.every((it, k) => v[k] !== '' && v[k] != null && +v[k] === it.c),
+    card: (q, v) => v === true,
   };
   const corect = (q, v, same) => !gol(v) && (CORECT[q.type] || CORECT.mcq)(q, v, same);
   // răspunsul corect, ca text
   const solutie = (q, T = TEXTE) => ({
     mcq: () => q.options[q.answer], tf: () => q.answer ? T.adevarat : T.fals, fill: () => q.show || q.answers[0],
+    card: () => q.a,
     match: () => q.pairs.map(p => p[0] + ' → ' + p[1]).join('; '),
     classify: () => q.items.map(it => it.t + ' → ' + q.categories[it.c]).join('; '),
   }[q.type] || (() => q.options[q.answer]))();
   // răspunsul dat, ca text (pentru corectarea testului)
   const textRaspuns = (q, v, T = TEXTE) => gol(v) ? '—' : ({
     mcq: () => q.options[v], tf: () => v ? T.adevarat : T.fals, fill: () => String(v),
+    card: () => v ? T.stiut : T.nestiut,
     match: () => q.pairs.map((p, k) => p[0] + ' → ' + (v[k] || '—')).join('; '),
     classify: () => q.items.map((it, k) => it.t + ' → ' + (v[k] === '' || v[k] == null ? '—' : q.categories[+v[k]])).join('; '),
   }[q.type] || (() => q.options[v]))();
@@ -114,6 +118,12 @@
       if (test) marcheaza(bs, n => v0 != null && bs[n] === b0(v0));
       holder.append(...bs);
       return v => { bs.forEach(b => b.disabled = true); const ok = v === q.answer; b0(v).classList.add(ok ? 'ok' : 'bad'); if (!ok) b0(q.answer).classList.add('ok'); };
+    },
+    card(q, holder, c, alege) {
+      const da = [[true, c.T.stiut], [false, c.T.nestiut]].map(([v, t]) => c.h('button', { type: 'button', class: 'btn', onclick: () => alege(v) }, t));
+      const arata = c.h('button', { type: 'button', class: 'btn', onclick: () => { arata.replaceWith(c.h('div', { class: 'ex-card' }, q.arata ? q.arata() : c.rich(q.a)), c.h('div', { class: 'row' }, da)); da[0].focus({ preventScroll: true }); } }, c.T.arataRaspuns);
+      holder.append(arata);
+      return () => da.forEach(b => { b.disabled = true; });
     },
     fill(q, holder, c, alege, test, v0) {
       const inp = c.h('input', { class: 'txt', placeholder: c.T.scrie, 'aria-label': c.T.scrie, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
@@ -172,7 +182,7 @@
       anunta('raspuns', { q, ok, mod: 'exersare', sol: solutie(q, c.T), dat: textRaspuns(q, v, c.T), val: v });
       const sol = solutie(q, c.T);
       fb.className = 'fb ' + (ok ? 'ok' : 'bad');
-      fb.replaceChildren(...[ok ? c.T.corect : c.T.gresit + (sol ? c.T.raspuns : ''), !ok && sol ? c.rich(sol) : null, q.why ? c.h('small', {}, c.rich(q.whyM || q.why)) : null].filter(Boolean));
+      fb.replaceChildren(...[q.type === 'card' ? (ok ? c.T.corect : c.T.deRepetat) : ok ? c.T.corect : c.T.gresit + (sol ? c.T.raspuns : ''), !ok && sol && q.type !== 'card' ? c.rich(sol) : null, q.why ? c.h('small', {}, c.rich(q.whyM || q.why)) : null].filter(Boolean));
       c.dupaFb && c.dupaFb(ok);
     }, false);
     const nod = c.h('div', { class: 'q' }, c.rich(q.qM || q.q));
