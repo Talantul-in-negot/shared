@@ -172,3 +172,30 @@ test('tema: „Ce n-am dovedit încă” scade cu fiecare răspuns corect, iar l
   assert.doesNotMatch(d3.getElementById('app').textContent, /Mai rămâne să apeși/);
   assert.ok(buton(lectii('#/topic/t').document, /dovedit încă \(2\)/));
 });
+
+test('„1.000” e o mie; punctul în loc de virgulă merge când se cere un număr cu zecimale', () => {
+  const E = player([TF('x')], {}).Exercitii, bun = (scris, corect) => E.corect({ type: 'fill', q: '?', answers: [corect] }, scris);
+  for (const [a, b] of [['1.000', '1000'], ['300.000', '300000'], ['1.000.000', '1000000'], ['12.500,5', '12500,5'], ['-1.000', '-1000'], ['1 000', '1000'], ['2.125', '2,125'], ['2.125', '2.125'], ['0.125', '0,125'], ['2.5', '2,5']]) assert.ok(bun(a, b), a + ' = ' + b);
+  for (const [a, b] of [['1.000', '1'], ['300.000', '300'], ['1.00', '100'], ['12.500,5', '12,5005']]) assert.ok(!bun(a, b), a + ' ≠ ' + b);
+});
+
+test('la final greșelile se pot relua: după exersare și după test, până nu mai rămâne niciuna', () => {
+  const d = player([TF('Una'), TF('Două')], { mod: 'test', dinNou: () => {} }).document;
+  apasa(d, /^Fals/); apasa(d, /Înainte/); apasa(d, /^Adevărat/); apasa(d, /Termină/);
+  assert.ok(buton(d, /Test nou/)); apasa(d, /Mai încearcă greșelile \(1\)/);
+  assert.equal(d.querySelector('.q').textContent, 'Una'); assert.equal(d.activeElement, d.querySelector('.q')); apasa(d, /^Fals/); apasa(d, /rezultatul/);
+  assert.match(d.body.textContent, /0 din 1/); apasa(d, /Mai încearcă greșelile \(1\)/); apasa(d, /^Adevărat/); apasa(d, /rezultatul/);
+  assert.match(d.body.textContent, /1 din 1/); assert.ok(!buton(d, /Mai încearcă/)); assert.ok(buton(d, /Exerciții noi/));
+});
+
+test('lecția: la sfârșit vin întrebări din lecțiile trecute, fără să schimbe scorul ei', () => {
+  const lectia = id => ({ id, number: 1, title: 'Lecția ' + id, theory: [notiune('N' + id)], flashcards: [], quiz: [{ ...TF(id + '1'), n: [0] }, { ...TF(id + '2'), n: [0] }] });
+  const porneste = s => { const w = fereastra('<header class="top"></header><button id="theme"></button><main id="app"></main>', '#/l/a/quiz'); w.localStorage.setItem('k', JSON.stringify(s));
+    w.DATA = { units: [{ unit: { id: 'u', number: 1, title: 'U' }, lessons: ['a', 'b', 'c', 'd'].map(lectia) }] }; w.THEMES = []; w.eval(EX); w.eval(LECTII); w.Lectii.start({ cheie: 'k', titlu: 'T' }); return w; };
+  const w = porneste({ ok: { 'b#0': true }, wrong: { 'c#1': 1 } }), d = w.document, vazute = [];
+  assert.match(d.body.textContent, /La sfârșit: 2 întrebări din lecțiile trecute/);
+  while (d.querySelector('.q')) { const q = d.querySelector('.q').textContent; vazute.push(q); if (q[0] !== 'a') assert.match(d.body.textContent, new RegExp('din lecția „Lecția ' + q[0])); apasa(d, q === 'c2' ? /^Fals/ : /^Adevărat/); apasa(d, /Următoarea|rezultatul/); }
+  assert.deepEqual(vazute.slice(0, 2).sort(), ['a1', 'a2']); assert.deepEqual(vazute.slice(2).sort(), ['b1', 'c2']); // d nu a fost începută
+  assert.equal(salvat(w).best.a, 100); assert.match(d.body.textContent, /2 din 2 corecte\. Din lecțiile trecute: 1 din 2/);
+  assert.doesNotMatch(porneste({}).document.body.textContent, /lecțiile trecute/);
+});

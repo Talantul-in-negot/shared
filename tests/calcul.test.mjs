@@ -25,3 +25,8 @@ test('300 de calcule la întâmplare, față de aritmetica JavaScript', () => {
     assert.equal(rez('cât face ' + e).replace(/\s/g, '').replace('−', '-'), String((0, eval)(e)), e); // „11 550”: miile sunt despărțite
   }
 });
+test('punctul: mii la „12.500”, zecimale la „0.125”', () => {
+  const r = { 'cât face 0.125 + 0': '0,125', 'cât face 0.500 · 2': '1', 'cât face 0,125 + 0': '0,125', 'cât face 12.500 + 1': '12 501', 'cât face 1.000.000 : 10': '100 000', 'cât face 1234.567 + 0': '1 234,567', 'cât face 300 000 + 1': '300 001' };
+  for (const [q, x] of Object.entries(r)) assert.equal(String(rez(q)).replace(/[\u00a0\u202f]/g, ' ').replace(/\s/g, ''), x.replace(/\s/g, ''), q);
+  assert.match(rez('transformă 0.250 km în m'), /^250\b/);
+});

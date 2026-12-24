@@ -393,6 +393,7 @@
     ['intreaba', new RegExp('^(?:mai |hai |te rog )*(?:(?:intreaba|testeaza|verifica|asculta|examineaza) ma(?: tu| si| ceva| iar)*|(?:pune mi|da mi|vreau|inca|alte)(?: inca| alte)?(?: \\d+| cinci| zece| cateva| niste| o)? intrebar(?:i|e)|continua intrebarile)' + DESPRE + POLITE)],
     // „Găsește greșeala”, „hai să căutăm greșeala la fracții”; „fișă de tipărit”, „fă-mi o fișă la verb” (antrenor.v1.js)
     ['gaseste', new RegExp('^' + VREAU + '(?:hai )?(?:sa )?(?:gasesc|gaseste|gasim|gasi|caut|cauta|cautam) (?:o )?(?:greseala|greselile|greseli)' + DESPRE + POLITE)],
+    ['litere', new RegExp('^' + VREAU + '(?:(?:mareste|micsoreaza|schimba|fa)(?: mi)? )?(?:(?:cu |la )?(?:litere|literele|scris|scrisul|text|textul)(?: sa fie)?(?: mai)? (?:mari|mic[ai]?|mare|aerisit\\w*|rare?)|(?:marimea |spatierea )(?:literelor|scrisului|textului)|(?:mareste|micsoreaza) (?:literele|scrisul|textul)|nu vad (?:bine )?(?:literele|scrisul|textul|bine)|literele sunt prea mici)' + POLITE)],
     ['fisa', new RegExp('^' + VREAU + '(?:(?:hai )?(?:sa )?(?:tiparesc|tipareste|printez|printeaza|fac)(?: mi)? )?(?:un |o |niste |alta )?(?:fisa|fise|exercitii pe hartie|intrebari pe hartie)(?: noua)?(?! (?:de|cu) (?:lectura|personaj\\w*|observ\\w*))(?: de (?:lucru|tiparit|printat|exercitii|intrebari))?(?: cu \\d+ (?:de )?(?:intrebari|exercitii))?' + DESPRE + POLITE)],
     ['greseala', /^(dar |si |explica mi |arata mi |nu inteleg |spune mi )?((de ce|unde|cu ce|ce|cum) (e|este|am|era|a fost) (asta |aici |raspunsul (meu )?)?gresit[ao]?( (eu|aici|asta|la (asta|aceasta|intrebarea asta|exercitiul asta)))*|de ce nu (e|este|era) (asta |raspunsul (meu )?)?(bine|bun|corect)( (asta|aici|raspunsul( meu)?|cum am scris|ce am scris))*|(care (e|este) |ce )?greseala (mea|asta|am facut))( robotel\w*)?$/],
     // „Evaluarea Națională”, „când e evaluarea națională”, „fă-mi o simulare” (antrenor.v1.js, în aplicațiile cu cfg.evaluare)
@@ -574,7 +575,23 @@
   .rb-oferta .da{background:#2f6fd6;color:#fff}
   @media print{.rb-oferta{display:none}}`;
 
-  const R = { v: 2, intentie, douaNotiuni, limita, altaMaterie, ascunde, raspunsuriBune, rostit, peScurt, alegeSet, materii: MATERII, faraRaspuns, intrebare: intrebareNoua, raspuns: raspunsNou, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, sarbatoreste() {}, titlu() {}, ask() {}, say() {}, react() {} };
+  // ---------- mărimea literelor și spațierea, la fel în toate aplicațiile de pe acest aparat ----------
+  /* { m: 0 | 1 | 2, s: 0 | 1 } în „talantul-litere”; pagina primește data-litere și data-spatiu. Se mărește conținutul (main; unde nu
+     există main, literele în rem), nu și robotul sau meniurile fixe. La tipărit nu se schimbă nimic. */
+  const LITERE = 'talantul-litere', MARIMI = [['Normale', 1], ['Mari', 1.15], ['Foarte mari', 1.3]];
+  const CSS_LITERE = '@media screen{' + [1, 2].map(i => { const z = MARIMI[i][1], a = 'html[data-litere="' + i + '"]';
+    return a + ' :is(main,[data-rb="raspuns"],.st-corp,.rb-sim>:not(.rb-sim-cap)){zoom:' + z + '}' + a + ' main main{zoom:1}' + a + ':not(:has(main)){font-size:' + z * 100 + '%}'; }).join('') +
+    'html[data-spatiu] :is(main,[data-rb="raspuns"],.st-corp,.rb-sim),html[data-spatiu]:not(:has(main)) body{letter-spacing:.05em;word-spacing:.16em}' +
+    'html[data-spatiu] :is(p,li,dd,td,.q,.opt,.fb,small){line-height:1.8}}';
+  function litere(nou) {
+    let o = { m: 0, s: 0 }; try { const x = JSON.parse(localStorage.getItem(LITERE)); if (x) o = { m: MARIMI[x.m] ? +x.m : 0, s: x.s ? 1 : 0 }; } catch (e) { /* rămân cele normale */ }
+    if (nou) { Object.assign(o, nou); try { localStorage.setItem(LITERE, JSON.stringify(o)); } catch (e) { /* doar acum */ } }
+    const r = document.documentElement; if (o.m) r.dataset.litere = o.m; else delete r.dataset.litere; if (o.s) r.dataset.spatiu = 1; else delete r.dataset.spatiu;
+    if ((o.m || o.s) && !document.getElementById('rb-litere')) document.head.append(h('style', { id: 'rb-litere' }, CSS_LITERE));
+    return o;
+  }
+
+  const R = { v: 2, litere, intentie, douaNotiuni, limita, altaMaterie, ascunde, raspunsuriBune, rostit, peScurt, alegeSet, materii: MATERII, faraRaspuns, intrebare: intrebareNoua, raspuns: raspunsNou, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, sarbatoreste() {}, titlu() {}, ask() {}, say() {}, react() {} };
   let started = false;
 
   R.init = function (cfg) {
@@ -592,6 +609,7 @@
     if (cfg.sinonime) R.sin = cfg.sinonime;
     R.clasaSug = cfg.clasaSugestie;
 
+    litere(); addEventListener('storage', e => { if (e.key === LITERE) litere(); });
     if (cfg.stil) document.head.prepend(h('style', { id: 'robotel-css' }, CSS)); // primul, ca aplicația să-l poată suprascrie
 
     // ---------- fereastra ----------
@@ -604,8 +622,17 @@
     const part = n => pop.querySelector(`[data-rb="${n}"]`);
     const face = part('fata'), chips = part('sugestii'), form = part('form'), input = part('intrebare'), out = part('raspuns'), xbtn = part('inchide');
     document.body.append(pop);
+    // „Aa”: mărimea literelor, lângă butonul de închidere
+    if (xbtn) xbtn.before(h('button', { type: 'button', class: xbtn.className, 'data-rb': 'litere', 'aria-label': 'Mărimea literelor', title: 'Mărimea literelor', style: 'font-size:12px;font-weight:700;padding:0', onclick: () => say(null, cardLitere()) }, 'Aa'));
+    function cardLitere() {
+      const o = litere(), corp = h('div', { class: 'helper-card rb-litere' });
+      const b = (text, ales, nou) => h('button', { type: 'button', class: 'btn' + (ales ? '' : ' sec ghost'), 'aria-pressed': String(ales), onclick: () => { litere(nou); const k = [...corp.querySelectorAll('button')].indexOf(document.activeElement); corp.replaceWith(cardLitere()[0]); const n = out.querySelectorAll('.rb-litere button')[k]; if (n) n.focus({ preventScroll: true }); } }, (ales ? '✓ ' : '') + text);
+      corp.append(h('p', {}, h('b', {}, 'Literele')), h('div', {}, ...MARIMI.map(([t], i) => b(t, o.m === i, { m: i }))), h('p', {}, h('b', {}, 'Spațiul dintre litere și rânduri')), h('div', {}, b('Obișnuit', !o.s, { s: 0 }), b('Mai aerisit', !!o.s, { s: 1 })), h('p', {}, h('small', {}, 'Rămâne așa în toate aplicațiile de pe acest aparat.')));
+      return [corp];
+    }
 
     // ---------- mascota ----------
+    let laPrimaDeschidere = null; // robotul 3D, cu economizorul de date
     let mascot = typeof cfg.mascota === 'string' ? document.querySelector(cfg.mascota) : cfg.mascota;
     const ownMascot = !mascot; // clasele de stare (happy/worry/hop) le pune doar pe mascota lui
     if (!mascot) {
@@ -1002,6 +1029,7 @@
             cardul(h('p', {}, 'Scrie un singur termen sau alege:'), x && !x.test && !x.gata ? intreaba('Dă-mi un indiciu') : null, acumBtn, ...incearca(6)));
         }
         case 'exercitiu': case 'exemplu': case 'simplu': return continua(ce, q);
+        case 'litere': return da(...cardLitere());
         case 'rezumat': case 'gaseste': case 'fisa': return antrenor ? antrenor.raspunde(ce, q, despreCe(ce, q)) : null;
         case 'plictisit': {
           const obosit = /obosit|pauza/.test(norm(q)), joc = antrenor && antrenor.sugestii().includes('Întreabă-mă tu') && !(curenta() || {}).test;
@@ -1013,7 +1041,7 @@
         case 'greseala': {
           if ((curenta() || {}).test) return laIntrebare();
           const x = ultimaGresita(), e = x ? explicatie(x) : [], s = stat();
-          if (e.length) return da(cardul(h('p', { class: 'helper-kind' }, 'Întrebarea'), h('p', {}, deseneaza(x.q.qM || x.q.q))), ...e);
+          if (e.length) return da(cardul(h('p', { class: 'helper-kind' }, 'Întrebarea'), h('p', {}, x.q.simplu ? x.q.q : deseneaza(x.q.qM || x.q.q))), ...e);
           if (s && s.raspunde && s.raspunde(q, R)) return null; // „ce am greșit?”: lista greșelilor, din statistici
           return antrenor ? antrenor.raspunde(ce, q) : null;
         }
@@ -1051,9 +1079,25 @@
       const r = mascot.getBoundingClientRect(), st = r.left + r.width / 2 < innerWidth / 2;
       if (r.height) { oferta.style.bottom = Math.max(8, innerHeight - r.top + 8) + 'px'; oferta.style[st ? 'left' : 'right'] = Math.max(8, st ? r.left : innerWidth - r.right) + 'px'; } else { oferta.style.bottom = '90px'; oferta.style.right = '12px'; }
     }
+    /* Regula, sub răspunsul greșit, fără să o ceară elevul: din cfg.dupaGresit(q) sau din cfg.indiciu(q). Nu apare dacă
+       explicația întrebării o spune deja, la întrebările deschise și la test. */
+    function regulaSubRaspuns(x) {
+      if (x.ok || !x.nod || x.q.type === 'card' || cfg.dupaGresit === false) return;
+      let r = null; try { r = cfg.dupaGresit ? cfg.dupaGresit(x.q) : regula(x.q); } catch (e) { /* fără regulă */ }
+      if (!r || !r.text) return;
+      const simpla = s => norm(String(s || '').replace(/<[^>]+>|[*{}^[\]]/g, ' ')).replace(/\s+/g, ' ').trim(), de = simpla(x.q.why), t = simpla(r.text);
+      if (de && de.includes(t)) return;
+      queueMicrotask(() => { // playerul scrie întâi verificarea lui
+        const fb = x.nod.parentElement && [...x.nod.parentElement.children].find(e => e.classList.contains('fb') && e.classList.contains('bad'));
+        if (!fb || fb.querySelector('.rb-regula')) return;
+        const cap = h('b', {}, '📖 Regula' + (r.titlu ? ': ' : '')), titlu = r.titlu ? h('b', {}, deseneaza(r.titlu)) : null, scurt = t.length > 260 ? peScurt(r.text) : r.text;
+        const tot = () => h('details', {}, h('summary', { style: 'cursor:pointer' }, scurt ? 'Toată regula' : 'Citește regula'), h('p', { style: 'margin:.3em 0' }, deseneaza(r.text)));
+        fb.append(h('div', { class: 'rb-regula', style: 'margin-top:8px;padding-top:7px;border-top:1px dashed currentColor;font-weight:400;color:var(--ink,inherit)' }, cap, titlu, scurt ? h('p', { style: 'margin:.3em 0' }, deseneaza(scurt)) : null, scurt === r.text ? null : tot()));
+      });
+    }
     // după două greșeli la rând, în exersare; după „Nu acum” tace 10 răspunsuri
     laRaspunsNou = x => {
-      inchideOferta();
+      inchideOferta(); regulaSubRaspuns(x);
       if (tace > 0) tace--;
       laRand = x.ok ? 0 : laRand + 1;
       if (laRand < 2 || tace > 0 || !pop.hidden || cfg.oferta === false) return;
@@ -1066,7 +1110,9 @@
     antrenor = window.Antrenor ? window.Antrenor.leaga(R, { h, cfg, cardul, actiune, intreaba, deseneaza, curenta, indiciu, definitie, stie, cardMaterie, stat, appStat, locul, open, react, say, ask }) : null;
     if (antrenor) setTimeout(() => {
       if (!pop.hidden || oferta || (curenta() || {}).test) return;
-      const a = antrenor.amintire(); if (a) propune(a.text, a.buton, () => ask(a.intreaba || 'Planul meu'));
+      const a = antrenor.amintire(); if (a) { propune(a.text, a.buton, () => ask(a.intreaba || 'Planul meu')); return; }
+      const st = window.Statistici, s = st && st.amintireSalvare && st.curenta() ? st.amintireSalvare() : null;
+      if (s) propune(s.text, s.buton, () => { close(); st.deschide(); });
     }, 1500);
 
     // ---------- citit cu voce tare ----------
@@ -1157,7 +1203,8 @@
     function open() {
       inchideOferta();
       pop.hidden = false; pop.classList.remove('answered');
-      BOTS.forEach(b => b.wave(clock()));
+      if (laPrimaDeschidere) { laPrimaDeschidere(); laPrimaDeschidere = null; }
+      trezeste(); BOTS.forEach(b => b.wave(clock()));
       drawChips();
       document.body.classList.add('helper-open');
       if (cfg.salut && !out.firstChild) out.replaceChildren(cfg.salutNod ? cfg.salutNod(cfg.salut) : h('div', { class: 'helper-card' }, h('p', {}, cfg.salut))); // fără clasa answered: sugestiile rămân la vedere
@@ -1251,9 +1298,10 @@
     function lookAt(el) {
       if (!el || !BOTS.length) return;
       const r = el.getBoundingClientRect(), px = r.left + Math.min(r.width / 2, 160), py = r.top + r.height / 2;
-      lockT = clock() + 2.8; BOTS.forEach(x => aim(x, px, py));
+      trezeste(); lockT = clock() + 2.8; BOTS.forEach(x => aim(x, px, py));
       setTimeout(() => { if (clock() >= lockT - 0.05) BOTS.forEach(x => aim(x, mx, my)); }, 2900);
     }
+    let trezeste = () => {}; // pornește din nou desenarea; init3D o umple
     function init3D() {
       if (BOTS.length) return;
       const m = cfg.marime, W = innerWidth >= 900 ? m.mare : m.mic;
@@ -1281,18 +1329,40 @@
           lookAt(!t ? el : typeof t === 'function' ? t(el) : document.querySelector(t));
         }).observe(root, { childList: true, subtree: true });
       }
-      (function loop() { const t = clock(); BOTS.forEach(x => { if (visible(x.el)) x.tick(t); }); requestAnimationFrame(loop); })();
+      // desenează doar cât are ceva de arătat: se oprește după 20 s fără nicio mișcare și pornește la prima; pe telefon, cel mult 30 de cadre pe secundă
+      const pas = matchMedia('(pointer: coarse)').matches ? 1 / 32 : 0;
+      let merge = false, pana = 0, ultim = -1;
+      const cadru = () => {
+        const t = clock();
+        if (document.hidden || (t > pana && t % 4.3 > 0.2)) { merge = false; return; } // nu se oprește cu ochii închiși
+        if (t - ultim >= pas) { ultim = t; BOTS.forEach(x => { if (visible(x.el)) x.tick(t); }); }
+        requestAnimationFrame(cadru);
+      };
+      trezeste = (s = 20) => { pana = Math.max(pana, clock() + s); if (!merge) { merge = true; requestAnimationFrame(cadru); } };
+      ['pointermove', 'pointerdown', 'touchstart', 'touchmove', 'scroll', 'resize', 'keydown'].forEach(n => addEventListener(n, () => trezeste(), { passive: true, capture: true }));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) trezeste(); });
+      trezeste();
     }
     if (cfg.treiD) {
-      if (window.THREE) init3D();
-      else { const s = document.createElement('script'); s.async = true; s.src = cfg.three || THREE_URL; s.onload = () => window.THREE && init3D(); s.onerror = () => {}; document.head.append(s); }
+      // robotul desenat e deja pe pagină; cel 3D (600 KB) vine după ce pagina s-a încărcat, iar cu economizorul de date, numai când elevul deschide robotul
+      let cerut = false;
+      const adu3D = () => {
+        if (cerut) return; cerut = true;
+        if (window.THREE) { init3D(); return; }
+        const s = document.createElement('script'); s.async = true; s.src = cfg.three || THREE_URL; s.onload = () => window.THREE && init3D(); s.onerror = () => {}; document.head.append(s);
+      };
+      const linistit = () => window.requestIdleCallback ? requestIdleCallback(adu3D, { timeout: 3000 }) : setTimeout(adu3D, 600);
+      if ((navigator.connection || {}).saveData) laPrimaDeschidere = adu3D;
+      else if (window.THREE) adu3D();
+      else if (document.readyState === 'complete') linistit();
+      else addEventListener('load', linistit, { once: true });
     }
 
     // ---------- reacții: happy / worry (sad = worry) / ok ----------
     let moodTimer = 0;
     function react(mood) {
       mood = mood === 'sad' ? 'worry' : (mood || 'ok');
-      BOTS.forEach(b => { b.setMood(mood); b.hop(clock()); });
+      trezeste(); BOTS.forEach(b => { b.setMood(mood); b.hop(clock()); });
       moodClass(mood);
       hop();
       clearTimeout(moodTimer);
@@ -1303,7 +1373,7 @@
     let partyTimer = 0;
     function sarbatoreste(detalii) {
       arataSarbatoare(detalii, mascot);
-      BOTS.forEach(b => { b.setMood('happy'); b.party(clock()); });
+      trezeste(); BOTS.forEach(b => { b.setMood('happy'); b.party(clock()); });
       if (ownMascot) { moodClass('happy'); mascot.classList.remove('party'); void mascot.offsetWidth; mascot.classList.add('party'); }
       clearTimeout(partyTimer);
       partyTimer = setTimeout(() => { moodClass('ok'); BOTS.forEach(b => b.setMood('ok')); if (ownMascot) mascot.classList.remove('party'); }, 3000);

@@ -17,7 +17,7 @@
  *
  * Opțiuni (toate opționale): h, rich(text), plain(text), shuffle(lista), acelasiRaspuns(scris, corect, q),
  *   indiciu (textul de sub câmpul de completare), figura(q), laRaspuns(q, ok, mod), laFinal(rezultat, cutie),
- *   dinNou() (butonul „Test nou”), pastreaza: 'cheie' (testul neterminat rămâne în fila aceasta, și după reîncărcare), texte: { … } (vezi TEXTE).
+ *   dinNou() (butonul „Test nou”; la exersare „Exerciții noi”), cap(q) (text mic lângă „Întrebarea 3 din 10”), pastreaza: 'cheie' (testul neterminat rămâne în fila aceasta, și după reîncărcare), texte: { … } (vezi TEXTE).
  *   minute (testul are ceas: la sfârșitul timpului se corectează singur, cu ce s-a răspuns; timpul curge și cu fila închisă; rezultat.expirat = true).
  * Testul păstrat: Exercitii.inceput(cheie) → { items, i, … } sau null; se continuă cu ruleaza(container, inceput.items, { mod: 'test', pastreaza: cheie, continua: inceput }).
  * Evenimente pe document (pentru recompense, statistici): 'exercitii:raspuns' { q, ok, mod, sol (răspunsul corect, text), dat (răspunsul dat, text), val (răspunsul dat, ca în player) } și
@@ -28,7 +28,7 @@
     scrie: 'Scrie răspunsul…', arataRaspuns: 'Arată răspunsul', stiut: 'L-am știut', nestiut: 'Încă nu', deRepetat: 'În regulă, îl mai repetăm.', adevarat: 'Adevărat', fals: 'Fals', intrebarea: (i, n) => `Întrebarea ${i} din ${n}`,
     urmatoarea: 'Următoarea →', rezultat: 'Vezi rezultatul', inapoi: '← Înapoi', inainte: 'Înainte →', termina: '✓ Termină testul',
     goale: n => `Ai ${n} ${n === 1 ? 'întrebare' : 'întrebări'} fără răspuns. Termini oricum?`,
-    testNou: '↺ Test nou', corectare: 'Corectare', taRaspuns: 'Răspunsul tău: ', corectul: 'Corect: ',
+    testNou: '↺ Test nou', runda: 'Exerciții noi ➜', reia: n => `🔁 Mai încearcă greșelile (${n})`, corectare: 'Corectare', taRaspuns: 'Răspunsul tău: ', corectul: 'Corect: ',
     mesaj: nota => nota >= 9.5 ? '🏆 Excelent!' : nota >= 8 ? '👏 Foarte bine!' : nota >= 6 ? '🙂 Bine, mai exersează puțin.' : '💪 Mai citește teoria și reia exercițiile.',
   };
 
@@ -36,8 +36,11 @@
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // răspuns numeric: se compară ca număr („-3” ≠ „3”, „2,5” ≠ „25”, „2,5” = „2.5”); norm() ar șterge semnul și virgula
   const numar = s => { const t = String(s).trim().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(',', '.'); return /^[-+]?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; };
-  const egal = (a, v) => {
-    const x = numar(a), y = numar(v); if (x !== null && y !== null) return x === y;
+  // răspunsul elevului: „1.000” = o mie, „12.500,5” la fel; dar dacă se cere un număr cu zecimale, „2.125” e 2,125 (punctul de pe tastatura telefonului)
+  const MII = /^[-+]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/;
+  const scris = (s, y) => { const t = String(s).trim().replace(/\s+/g, '').replace(/[−–]/g, '-'); return MII.test(t) && (y === null || Number.isInteger(y) || /,|\..*\./.test(t)) ? numar(t.replace(/\./g, '')) : numar(s); };
+  const egal = (a, v) => { // a = răspunsul acceptat, v = ce a scris elevul
+    const x = numar(a), y = scris(v, x); if (x !== null && y !== null) return x === y;
     const sim = s => (String(s).match(/[-+*\/=^<>−–]/g) || []).join('').replace(/[−–]/g, '-'); // „1/2” ≠ „12”, „x-1” ≠ „x1”: simbolurile contează când e vorba de calcule
     return norm(a) === norm(v) && (!/\d/.test(a) || sim(a) === sim(v)); };
   const gol = v => v == null || v === '' || (Array.isArray(v) && v.every(x => x === '' || x == null));
@@ -199,6 +202,10 @@
     return box;
   }
 
+  // „Mai încearcă greșelile”: aceleași întrebări, pe loc, cu verificare după fiecare; se poate relua până nu mai rămâne niciuna
+  function butonReia(box, missed, c) {
+    return missed.length ? c.h('button', { class: 'btn', onclick: () => cuFocus(box, () => { exersare(box, shuffle(missed), Object.assign({}, c, { mod: 'exersare', laFinal: null, pastreaza: null })); box.scrollIntoView && box.scrollIntoView({ block: 'nearest' }); }) }, c.T.reia(missed.length)) : null;
+  }
   function exersare(box, items, c) {
     let i = 0, right = 0; const missed = [];
     const step = () => cuFocus(box, pas);
@@ -207,7 +214,7 @@
         const r = { pct: Math.round(100 * right / items.length), right, total: items.length, missed, items, mod: 'exersare' };
         anunta('final', { right, total: r.total, pct: r.pct, nota: nota(right, r.total), mod: 'exersare' });
         if (c.laFinal) c.laFinal(r, box);
-        else box.replaceChildren(c.h('div', { class: 'big' }, r.pct + '%'), c.h('p', {}, `${right} din ${items.length} corecte.`));
+        else box.replaceChildren(c.h('div', { class: 'big' }, r.pct + '%'), c.h('p', {}, `${right} din ${items.length} corecte.`), c.h('div', { class: 'row' }, butonReia(box, missed, c), c.dinNou && c.h('button', { class: 'btn' + (missed.length ? ' ghost' : ''), onclick: c.dinNou }, c.T.runda)));
         return;
       }
       const q = items[i];
@@ -216,7 +223,7 @@
       const noduri = intrebare(q, Object.assign({}, c, { dupaFb: () => { nextBtn.style.display = ''; } }), ok => { if (ok) right++; else missed.push(q); });
       box.replaceChildren(
         c.h('div', { class: 'prog' }, c.h('i', { style: `width:${100 * i / items.length}%` })),
-        c.h('div', { class: 'muted' }, c.T.intrebarea(i + 1, items.length)),
+        c.h('div', { class: 'muted' }, c.T.intrebarea(i + 1, items.length), c.cap && c.cap(q) ? ' · ' + c.cap(q) : ''),
         ...noduri, c.h('div', { class: 'row' }, nextBtn));
     }
     step();
@@ -279,7 +286,7 @@
         expirat && c.h('p', {}, 'Timpul s-a terminat. Am corectat ce ai apucat să răspunzi.'),
         c.h('div', { class: 'big' }, `${right} / ${items.length} · nota ${n.toFixed(2)}`),
         c.h('p', {}, c.T.mesaj(n)),
-        c.dinNou && c.h('div', { class: 'row' }, c.h('button', { class: 'btn', onclick: c.dinNou }, c.T.testNou)),
+        (c.dinNou || r.missed.length) && c.h('div', { class: 'row' }, butonReia(box, r.missed, c), c.dinNou && c.h('button', { class: 'btn' + (r.missed.length ? ' ghost' : ''), onclick: c.dinNou }, c.T.testNou)),
         c.h('h3', {}, c.T.corectare),
         c.h('ol', { class: 'ex-corectare' }, items.map((q, k) => c.h('li', {},
           c.h('div', {}, c.rich(q.qM || q.q)),

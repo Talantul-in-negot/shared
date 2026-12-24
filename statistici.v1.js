@@ -61,6 +61,8 @@
   // ---------- ce trebuie văzut ca să poți răspunde la reluare ----------
   // o = variantele (grilă, adevărat/fals); l + r = cele două liste (potrivire: ce se potrivește cu ce; grupare: ce și în ce grupă); f = are figură
   const texte = (x, max, n) => (Array.isArray(x) ? x : []).filter(s => typeof s === 'string' && s).slice(0, max).map(s => taie(s, n));
+  // progresul poate veni din fișierul sau linkul altcuiva, iar unele aplicații desenează întrebarea ca HTML: „<img” devine „< img”, adică text
+  const faraEtichete = s => String(s).replace(/<(?=[a-z\/!?])/gi, '< ');
   function curataVariante(v) {
     if (!v || typeof v !== 'object') return null;
     const o = texte(v.o, 8, CUT), l = texte(v.l, 12, 80), r = texte(v.r, 12, 80), z = {};
@@ -96,7 +98,7 @@
       if (o.s && typeof o.s === 'object' && !Array.isArray(o.s)) for (const k in o.s) { const v = o.s[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.s[k] = [+v[0], +v[1]]; }
       if (o.z && typeof o.z === 'object' && !Array.isArray(o.z)) for (const k in o.z) { const v = o.z[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.z[k] = [+v[0], +v[1]]; }
       if (o.w && typeof o.w === 'object' && !Array.isArray(o.w)) for (const k in o.w) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && o.w[k] && typeof o.w[k] === 'object') for (const s in o.w[k]) { const v = o.w[k][s]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) (d.w[k] || (d.w[k] = {}))[s] = [+v[0], +v[1]]; }
-      if (Array.isArray(o.g)) d.g = o.g.filter(x => x && typeof x.q === 'string' && typeof x.k === 'string').slice(0, MAX_GRESELI).map(x => { const v = curataVariante(x.v); if (v) x.v = v; else delete x.v; return x; });
+      if (Array.isArray(o.g)) d.g = o.g.filter(x => x && typeof x.q === 'string' && typeof x.k === 'string').slice(0, MAX_GRESELI).map(x => { ['q', 'c', 'a', 's', 'e'].forEach(k => { if (x[k] != null) x[k] = faraEtichete(x[k]); }); const v = curataVariante(x.v); if (v) x.v = v; else delete x.v; return x; });
       return d;
     } catch (e) { return gol(); } // date stricate: pornim de la zero, fără să stricăm aplicația
   }
@@ -268,23 +270,43 @@
     const ls = depozit(); if (!ls) return { ok: false, eroare: 'Browserul nu permite salvarea datelor.' };
     const bune = Object.keys(o.chei).filter(k => PERMIS.test(k) && valoareBuna(k, o.chei[k]));
     if (!bune.length) return { ok: false, eroare: 'Fișierul nu conține progres de importat.' };
-    const vechi = bune.map(k => [k, ls.getItem(k)]);
-    try { ls.removeItem(INAINTE); } catch (e) { /* nimic */ }
-    try { bune.forEach(k => ls.setItem(k, o.chei[k])); }
+    const vechi = bune.map(k => [k, ls.getItem(k)]), copie = ls.getItem(INAINTE), copii = progresInainte();
+    // același link deschis încă o dată: nu e nimic de schimbat, iar copia progresului adevărat nu se atinge
+    if (vechi.every(([k, v]) => v === o.chei[k])) return { ok: true, n: bune.length, inapoi: !!copii };
+    const pune = () => bune.forEach(k => ls.setItem(k, o.chei[k]));
+    try { try { pune(); } catch (e) { ls.removeItem(INAINTE); pune(); } } // fără loc: se renunță întâi la copia veche
     catch (e) { // întâi se eliberează tot locul, apoi se pun la loc valorile vechi (care încăpeau)
-      try { bune.forEach(k => ls.removeItem(k)); vechi.forEach(([k, v]) => { if (v != null) ls.setItem(k, v); }); } catch (e2) { /* nimic */ } return { ok: false, eroare: 'Nu am putut salva (spațiu plin sau stocare blocată). Nimic nu s-a schimbat.' }; }
-    // copia de dinainte, ca să se poată pune la loc; fără spațiu pentru ea, încărcarea rămâne bună
-    let inapoi = true; try { ls.setItem(INAINTE, JSON.stringify({ la: new Date().toISOString(), chei: Object.fromEntries(vechi) })); } catch (e) { inapoi = false; }
-    return { ok: true, n: bune.length, inapoi };
+      try { bune.forEach(k => ls.removeItem(k)); vechi.forEach(([k, v]) => { if (v != null) ls.setItem(k, v); }); if (copie != null) ls.setItem(INAINTE, copie); } catch (e2) { /* nimic */ } return { ok: false, eroare: 'Nu am putut salva (spațiu plin sau stocare blocată). Nimic nu s-a schimbat.' }; }
+    // copia de dinainte, ca să se poată pune la loc, cu cele mai vechi sub ea (cel mult MAX_COPII, câte încap); fără spațiu, încărcarea rămâne bună
+    const alte = copii ? [{ la: copii.la, chei: copii.chei }, ...(copii.alte || [])].slice(0, MAX_COPII - 1) : [];
+    for (let n = alte.length; n >= 0; n--) try { ls.setItem(INAINTE, JSON.stringify(Object.assign({ la: new Date().toISOString(), chei: Object.fromEntries(vechi) }, n ? { alte: alte.slice(0, n) } : {}))); return { ok: true, n: bune.length, inapoi: true }; } catch (e) { /* mai puține */ }
+    try { ls.removeItem(INAINTE); } catch (e) { /* nimic */ } // o copie mai veche, singură, ar pune la loc altceva decât ce a fost
+    return { ok: true, n: bune.length, inapoi: false };
   }
-  const INAINTE = 'talantul-inainte'; // nu e în PERMIS: nu pleacă pe alt aparat
-  function progresInainte() { try { const o = JSON.parse(depozit().getItem(INAINTE)); return o && eObiect(o.chei) ? o : null; } catch (e) { return null; } }
+  const INAINTE = 'talantul-inainte', MAX_COPII = 3; // nu e în PERMIS: nu pleacă pe alt aparat
+  // { la, chei, alte: [{ la, chei }] }: ultima copie, apoi cele mai vechi
+  function progresInainte() { try { const o = JSON.parse(depozit().getItem(INAINTE)); if (!o || !eObiect(o.chei)) return null; if (o.alte) o.alte = Array.isArray(o.alte) ? o.alte.filter(x => x && eObiect(x.chei)) : []; return o; } catch (e) { return null; } }
   function puneLaLoc() {
     const o = progresInainte(), ls = depozit(); if (!o) return false;
-    try { Object.keys(o.chei).filter(k => PERMIS.test(k)).forEach(k => { if (typeof o.chei[k] === 'string') ls.setItem(k, o.chei[k]); else ls.removeItem(k); }); ls.removeItem(INAINTE); return true; } catch (e) { return false; }
+    try { Object.keys(o.chei).filter(k => PERMIS.test(k)).forEach(k => { if (typeof o.chei[k] === 'string') ls.setItem(k, o.chei[k]); else ls.removeItem(k); }); ls.removeItem(INAINTE); const alte = o.alte || []; if (alte.length) ls.setItem(INAINTE, JSON.stringify(Object.assign({}, alte[0], alte.length > 1 ? { alte: alte.slice(1) } : {}))); return true; } catch (e) { return false; }
   }
   // câte răspunsuri cuprinde un progres: arată elevului dacă îl mută în direcția bună
   const cateRaspunsuri = chei => Object.keys(chei || {}).filter(k => /^stat:/.test(k)).reduce((t, k) => { try { return t + (+JSON.parse(chei[k]).n || 0); } catch (e) { return t; } }, 0);
+
+  /* Salvarea. Browserul poate șterge datele (Safari: după 7 zile de folosire fără vizite aici; toate: când nu mai e loc).
+     Cerem să le păstreze și îi amintim elevului să facă o copie; niciuna nu e o garanție. { z: ziua, n: răspunsuri atunci, a: ziua amintirii } */
+  const SALVAT = 'talantul-salvat', zileIntre = (z, acum) => Math.round((new Date(azi(acum) + 'T12:00') - new Date(z + 'T12:00')) / 864e5);
+  function citesteSalvarea() { try { const o = JSON.parse(depozit().getItem(SALVAT)), zi = x => /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; return { z: zi(o.z), n: +o.n || 0, a: zi(o.a) }; } catch (e) { return { z: '', n: 0, a: '' }; } }
+  function scrieSalvarea(o) { try { depozit().setItem(SALVAT, JSON.stringify(o)); } catch (e) { /* fără stocare */ } }
+  function noteazaSalvarea(now = new Date()) { scrieSalvarea({ z: azi(now), n: cateRaspunsuri(exportaProgres().chei), a: azi(now) }); }
+  // amintirea: de la 100 de răspunsuri nesalvate, dacă ultima copie e mai veche de 30 de zile; cel mult o dată la 14 zile
+  function amintireSalvare(now = new Date()) {
+    const s = citesteSalvarea(), n = cateRaspunsuri(exportaProgres().chei), noi = s.n > n ? n : n - s.n;
+    if (noi < 100 || (s.z && zileIntre(s.z, now) < 30) || (s.a && zileIntre(s.a, now) < 14)) return null;
+    scrieSalvarea(Object.assign(s, { a: azi(now) }));
+    return { text: 'Ai ' + plural(n, 'răspuns', 'răspunsuri') + ' numai pe acest aparat. ' + (s.z ? 'Ultima copie e de acum ' + plural(zileIntre(s.z, now), 'zi', 'zile') + '. ' : '') + 'Faci o copie, ca să nu se piardă?', buton: 'Da, salvez' };
+  }
+  function pastreazaDatele() { try { const s = navigator.storage; if (s && s.persist) s.persisted().then(da => da || s.persist()).catch(() => {}); } catch (e) { /* browser vechi */ } }
 
   /* Progresul într-un link: textul comprimat stă după „#”, deci nu ajunge la niciun server, dar oricine are linkul îl poate vedea.
      „z” = comprimat, „j” = necomprimat (browser fără CompressionStream). */
@@ -338,7 +360,7 @@
     return v.n < 10 || a.n < 10 ? null : { acum: proc(a.ok, a.n), inainte: proc(v.ok, v.n) };
   }
 
-  const API = { v: 1, saptamana, textSaptamana, serie, vederi, comparatie, variante, reluare, exportaProgres, importaProgres, progresInainte, puneLaLoc, impacheteaza, despacheteaza, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
+  const API = { v: 1, saptamana, textSaptamana, serie, vederi, comparatie, variante, reluare, exportaProgres, importaProgres, progresInainte, puneLaLoc, impacheteaza, despacheteaza, log, rezumat, aplicatii, amintireSalvare, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
   if (typeof document === 'undefined') { // în node: doar logica, pentru teste
     API.curenta = () => null; API.raspunde = () => null; API.deschide = () => {}; API.start = () => {}; API.are = () => false;
     if (typeof module !== 'undefined') module.exports = API;
@@ -356,6 +378,8 @@
       d.g.forEach(g => ['q', 'c', 'a'].forEach(c => { const v = typeof g[c] === 'string' ? text(g[c].replace(/\*\*([^*]+\/\/[^*]+)\*\*/g, '{{$1}}')) : g[c]; if (v !== g[c]) { g[c] = v; schimbat = true; } }));
       if (schimbat) scrie(curent, d);
     }
+    // Firefox întreabă elevul, deci acolo cerem numai când apasă „Salvează progresul”; celelalte hotărăsc singure
+    if (!/Firefox/i.test((root.navigator || {}).userAgent || '') && citeste(curent).n >= 20) pastreazaDatele();
     document.addEventListener('exercitii:raspuns', e => {
       const d = e.detail || {}, q = d.q || {}; if (q.faraStat) return; // întrebare făcută pe loc („Găsește greșeala”): nu e din aplicație, nu se repetă
       let s = null; try { s = cfg.sectiune ? cfg.sectiune(q) : (q.sectiune || q.sec || q.cat); } catch (x) { /* secțiunea rămâne „General” */ }
@@ -615,6 +639,7 @@
     function descarca() {
       const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(exportaProgres())], { type: 'application/json' })), download: 'progres-talantul-' + azi(new Date()) + '.json' });
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      noteazaSalvarea(); pastreazaDatele(); deseneaza();
     }
     function incarca() {
       const inp = h('input', { type: 'file', accept: '.json,application/json' });
@@ -633,9 +658,9 @@
     function mutarea() {
       const camp = h('input', { type: 'text', readonly: '', class: 'st-link', 'aria-label': 'Linkul cu progresul', value: 'Se pregătește…', onfocus: () => camp.select() }), stare = h('p', { role: 'status' }), lung = h('small', { hidden: '' }, 'Linkul e lung și unele aplicații de mesaje îl pot tăia. Dacă nu se deschide bine, folosește „Salvează progresul”.');
       const copiaza = h('button', { type: 'button', class: 'pl', disabled: '', onclick: async () => {
-        try { await navigator.clipboard.writeText(camp.value); stare.textContent = '✓ Linkul e copiat. Lipește-l într-un mesaj către tine.'; } catch (e) { camp.focus(); camp.select(); stare.textContent = 'Linkul e selectat: copiază-l de aici.'; }
+        try { await navigator.clipboard.writeText(camp.value); noteazaSalvarea(); pastreazaDatele(); stare.textContent = '✓ Linkul e copiat. Lipește-l într-un mesaj către tine.'; } catch (e) { camp.focus(); camp.select(); stare.textContent = 'Linkul e selectat: copiază-l de aici.'; }
       } }, '📋 Copiază linkul');
-      const trimite = navigator.share ? h('button', { type: 'button', disabled: '', onclick: () => { navigator.share({ title: 'Progresul meu', url: camp.value }).catch(() => {}); } }, '📤 Trimite') : null;
+      const trimite = navigator.share ? h('button', { type: 'button', disabled: '', onclick: () => { navigator.share({ title: 'Progresul meu', url: camp.value }).then(() => noteazaSalvarea()).catch(() => {}); } }, '📤 Trimite') : null;
       impacheteaza(JSON.stringify(exportaProgres())).then(c => {
         camp.value = new URL('/', /^http/.test(location.href) ? location.href : 'https://talantul-in-negot.github.io/').href + '#progres=' + c;
         [copiaza, trimite].forEach(b => { if (b) b.disabled = false; }); lung.hidden = c.length < 2e4;
@@ -656,6 +681,7 @@
       const r = rezumat(app);
       const mut = h('div', { class: 'st-mut' }, h('button', { type: 'button', onclick: () => { muta = true; deseneaza(); } }, '📱 Mută pe alt aparat'), h('button', { type: 'button', onclick: descarca }, '⬇ Salvează progresul'), h('button', { type: 'button', onclick: incarca }, '⬆ Încarcă progres'),
         progresInainte() ? h('button', { type: 'button', onclick: inapoiLaVechi }, '↩ Pune la loc progresul dinainte') : null,
+        r.n || citesteSalvarea().z ? h('small', { class: 'st-salvat' }, citesteSalvarea().z ? 'Ultima copie: ' + (zileIntre(citesteSalvarea().z, new Date()) > 0 ? 'acum ' + plural(zileIntre(citesteSalvarea().z, new Date()), 'zi', 'zile') : 'azi') + '.' : 'Nu ai încă o copie. Progresul stă numai în acest browser.') : null,
         h('small', {}, 'Fișierul se păstrează la tine; îl poți încărca pe alt telefon sau browser. Nu cuprinde contul din „Citim împreună” și nici baza aplicației de germană.'));
       if (muta) { corp.replaceChildren(...mutarea()); return; }
       if (reia) { corp.replaceChildren(...sesiune().filter(Boolean)); return; }

@@ -17,9 +17,11 @@ De ce: aplicațiile încarcă fișierele comune prin parametri `?v=N` din `index
 
 Folosit de `ro`, `romana`, `matematica`, `mate`, `fizica`, `engleza`, `citim-impreuna` și de aplicațiile React `germana`, `interviu` și `pian`. `germana` (PWA) folosește și `Robotel.apropiate` („Voiai să spui…?” pentru greșeli de scriere); căutarea ei în dicționarul german rămâne a ei, iar `runtimeCaching` din `vite.config.ts` îl ține pentru offline. În Node, `require('./robotel.v2.js')` dă același obiect, pentru teste: `node --test tests/cautare.test.js`.
 
-**Robotul 3D** folosește three.js r128 din `shared/vendor/three.r128.min.js` (aceeași amprentă sha512 ca pe cdnjs și npm), încărcat de lângă `robotel.v2.js`. Toate aplicațiile stau pe același site (`talantul-in-negot.github.io`), deci nicio sursă din afară nu rulează în pagini; asta contează pentru `citim-impreuna`, care are conturi și un CSP `script-src 'self'`. Opțiunea `three: 'url'` din `Robotel.init` schimbă adresa, dacă e nevoie. Fără three.js (de ex. offline la prima vizită) apare robotul desenat.
+**Robotul 3D** folosește three.js r128 din `shared/vendor/three.r128.min.js` (aceeași amprentă sha512 ca pe cdnjs și npm), încărcat de lângă `robotel.v2.js`. Toate aplicațiile stau pe același site (`talantul-in-negot.github.io`), deci nicio sursă din afară nu rulează în pagini; asta contează pentru `citim-impreuna`, care are conturi și un CSP `script-src 'self'`. Opțiunea `three: 'url'` din `Robotel.init` schimbă adresa, dacă e nevoie. Fără three.js (de ex. offline la prima vizită) apare robotul desenat. Se încarcă după ce pagina e gata (cu economizorul de date al telefonului, numai când elevul deschide robotul), desenează cel mult 30 de cadre pe secundă pe telefon și se oprește după 20 de secunde fără mișcare.
 
 **Motorul comun face:** mascota (butonul cu robotul), fereastra de întrebări, sugestiile, deschiderea și închiderea (inclusiv cu Escape), robotul 3D (three.js) cu reacții, salut și privire spre întrebarea nouă.
+
+**Mărimea literelor.** Butonul „Aa” din fereastră (sau „vreau litere mai mari”) schimbă mărimea și spațierea textului în toate aplicațiile de pe aparat (`Robotel.litere({ m: 0–2, s: 0–1 })`, cheia `talantul-litere`). Se mărește `main`; paginile fără `main` își măresc literele scrise în `rem`.
 
 **Fiecare aplicație păstrează:** ce răspunde robotul (căutarea în lecții, cardurile, întrebările frecvente) și, dacă vrea, propriul HTML și CSS al ferestrei.
 
@@ -120,6 +122,7 @@ Ce poate da aplicația în `init`, totul opțional:
 | `pasi: () => [{ rang, text, buton, mergi }]` | propunerile ei pentru „Ce fac acum?” |
 | `exerseaza: secțiune => funcție sau null` | deschide exercițiile unei secțiuni din statistici |
 | `indiciu: q => ({ titlu, text, simplu, loc })` | regula de care ține o întrebare (altfel `q.indiciu`); `simplu` = textul fără marcaje |
+| `dupaGresit: q => ({ titlu, text })` | regula care apare singură sub răspunsul greșit, la exersare. Fără ea se folosește `indiciu`; `false` o oprește. Nu apare dacă `why` spune deja același lucru. `mate` și `fizica` nu o au: explicația lor spune regula. |
 | `seturi: () => [{ nume, cap, intrebari: () => […], lectie, reguli: () => […], vazut }]` | lecțiile pentru „Întreabă-mă tu” și planul de test (altfel se folosesc `exersari`); gata făcute în `Lectii.seturi` |
 | `exercitii: {…}` sau `() => ({…})` | opțiunile playerului (`rich`, `acelasiRaspuns`…) pentru întrebările din fereastra robotului; gata făcute în `Lectii.optiuni` |
 | `exersari: () => [{ nume, intrebari: () => […], mergi }]` | seturile de exerciții; motorul alege setul și exemplele după noțiune (`ro`, `mate`, `fizica`, `engleza`) |
@@ -207,6 +210,8 @@ Testare după o modificare: comparația paginilor versiune veche / nouă (aceea�
 
 ---
 
+La sfârșitul exercițiilor unei lecții vin cel mult trei întrebări din lecțiile la care elevul a răspuns deja, întâi cele greșite. Nu intră în scorul lecției.
+
 ## Exercițiile: `exercitii.v1.js`
 
 Playerul comun de exerciții, folosit de `lectii.v1.js` (`romana`, `matematica`) și de `ro`. Se încarcă înaintea nucleului de lecții sau a scriptului paginii:
@@ -237,6 +242,10 @@ Exercitii.intrebare(q, optiuni, (ok, valoare) => { … });        // o singură 
 Opțiuni: `rich(text)` (cum se desenează textul, de ex. HTML sau formule), `plain`, `acelasiRaspuns(scris, corect, q)` (regula proprie de comparare la completare), `indiciu`, `figura(q)`, `laRaspuns(q, ok, mod)`, `laFinal(rezultat, cutie)`, `texte` (vezi `TEXTE`).
 
 Testul neterminat: cu `pastreaza: 'cheie'` rămâne în `sessionStorage` (cât fila), iar `Exercitii.inceput('cheie')` îl întoarce ca să fie continuat cu `ruleaza(container, x.items, { mod: 'test', pastreaza: 'cheie', continua: x })`. Lecțiile îl folosesc la „Test cu notă”. Cu `minute: 60`, testul are ceas: timpul curge și cu fila închisă, iar la sfârșit se corectează singur (`rezultat.expirat`).
+
+Greșelile se pot relua pe loc: după exersare și după corectarea testului apare „🔁 Mai încearcă greșelile (n)”. Cu `laFinal` la exersare, aplicația își face singură ecranul de la final. `cap(q)` adaugă un text mic lângă „Întrebarea 3 din 10”.
+
+La completare, „1.000” scris de elev înseamnă o mie; dacă răspunsul cerut are zecimale, „2.125” se citește 2,125.
 
 Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod, sol, dat, val }`: soluția, răspunsul dat ca text și valoarea lui din player) și `exercitii:final` (`{ right, total, pct, nota, mod }`). Pentru robotel: `exercitii:intrebare` (`{ q, mod, nod }`), la fiecare întrebare arătată.
 
@@ -312,7 +321,9 @@ Teste: `node --test tests/recompense.test.js`.
 
 ## Progresul pe alt aparat (în `statistici.v1.js`)
 
-„📱 Mută pe alt aparat” din ecranul de statistici face un link spre pagina de start: `/#progres=` și progresul comprimat. Partea de după `#` nu ajunge la server, dar cine are linkul vede progresul. Pagina care îl primește cere confirmare, trece prin aceeași verificare ca fișierul (`importaProgres`) și păstrează progresul dinainte la `talantul-inainte`, pentru „↩ Pune la loc progresul dinainte”. Pagina de start trebuie să încarce `statistici.v1.js`.
+„📱 Mută pe alt aparat” din ecranul de statistici face un link spre pagina de start: `/#progres=` și progresul comprimat. Partea de după `#` nu ajunge la server, dar cine are linkul vede progresul. Pagina care îl primește cere confirmare, trece prin aceeași verificare ca fișierul (`importaProgres`) și păstrează progresul dinainte la `talantul-inainte`, pentru „↩ Pune la loc progresul dinainte”. Pagina de start trebuie să încarce `statistici.v1.js`. Se țin cel mult trei copii, puse la loc pe rând; același link deschis încă o dată nu schimbă nimic. Textele din progresul primit nu pot conține etichete HTML.
+
+**Salvarea.** Aplicația cere browserului să păstreze datele (`navigator.storage.persist`), arată la statistici când s-a făcut ultima copie, iar robotelul amintește de ea de la 100 de răspunsuri nesalvate, cel mult o dată la 14 zile (`Statistici.amintireSalvare`, cheia `talantul-salvat`). Nu e o garanție: Safari poate șterge datele site-urilor nevizitate.
 
 ## Fără internet: `offline.v1.js` și `sw.js`
 

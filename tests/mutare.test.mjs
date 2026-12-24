@@ -47,3 +47,30 @@ test('butonul din statistici pregătește linkul; întrebările făcute pe loc n
   const o = JSON.parse(await w.Statistici.despacheteaza(link.split('=')[1])); assert.equal(o.de, 'talantul'); assert.ok(!('sb-token' in o.chei));
   b('Înapoi').click(); assert.ok(b('Mută pe alt aparat'));
 });
+test('același link deschis de două ori nu pierde progresul adevărat; copiile se pun la loc pe rând', () => {
+  const w = pagina({ stocare: { 'stat:ro': stat(500) } }), S = w.Statistici, l = n => ({ de: 'talantul', v: 1, chei: { 'stat:ro': stat(n) } }), acum = () => chei(w)['stat:ro'];
+  assert.equal(S.importaProgres(l(20)).inapoi, true); const rez = S.importaProgres(l(20)); assert.equal(rez.ok, true); assert.equal(rez.inapoi, true);
+  assert.equal(S.puneLaLoc(), true); assert.equal(acum(), stat(500));
+  // între cele două deschideri elevul a mai lucrat: se poate ajunge tot la progresul adevărat
+  S.importaProgres(l(20)); w.localStorage.setItem('stat:ro', stat(21)); S.importaProgres(l(20));
+  assert.equal(S.puneLaLoc(), true); assert.equal(acum(), stat(21)); assert.equal(S.puneLaLoc(), true); assert.equal(acum(), stat(500)); assert.equal(S.puneLaLoc(), false);
+  for (let n = 1; n < 6; n++) S.importaProgres(l(n)); let k = 0; while (S.puneLaLoc()) k++; assert.equal(k, 3); // nu se adună la nesfârșit
+});
+test('fără loc: încărcarea nereușită păstrează progresul și copia dinainte', () => {
+  const w = pagina({ stocare: { 'stat:ro': stat(500) } }), S = w.Statistici; S.importaProgres({ de: 'talantul', v: 1, chei: { 'stat:ro': stat(20) } });
+  const pune = w.Storage.prototype.setItem; w.Storage.prototype.setItem = function (k, v) { if (v.length > 5000) throw new Error('plin'); return pune.call(this, k, v); };
+  assert.equal(S.importaProgres({ de: 'talantul', v: 1, chei: { 'stat:ro': JSON.stringify({ n: 1, x: 'x'.repeat(6000) }) } }).ok, false);
+  assert.equal(chei(w)['stat:ro'], stat(20)); assert.equal(S.puneLaLoc(), true); assert.equal(chei(w)['stat:ro'], stat(500));
+});
+test('progresul altcuiva nu poate aduce HTML în pagină', () => {
+  const rau = '<img src=x onerror=alert(1)>', g = { k: 'k', q: 'Cât face 1+1? ' + rau, c: '2' + rau, a: '3' + rau, s: 'S' + rau, v: { o: ['2' + rau, '3' + rau] }, d: 1, t: 1 };
+  const w = pagina(); assert.equal(w.Statistici.importaProgres({ de: 'talantul', v: 1, chei: { 'stat:ro': JSON.stringify({ n: 1, ok: 0, g: [g, { ...g, k: 'm', q: 'a < b și 2<3' }] }) } }).ok, true);
+  const r = w.Statistici.rezumat('ro'), text = JSON.stringify(r); assert.match(text, /< img src/); assert.doesNotMatch(text, /<[a-z\/!]/i); assert.match(text, /a < b și 2<3/);
+});
+test('amintirea salvării: de la 100 de răspunsuri, cel mult la 14 zile, nu după o copie nouă', () => {
+  const w = pagina({ stocare: { 'stat:ro': stat(40) } }), S = w.Statistici, zi = n => new w.Date(2026, 0, 1 + n);
+  assert.equal(S.amintireSalvare(zi(0)), null); w.localStorage.setItem('stat:ro', stat(140));
+  assert.match(S.amintireSalvare(zi(0)).text, /140 de răspunsuri numai pe acest aparat/); assert.equal(S.amintireSalvare(zi(5)), null); assert.ok(S.amintireSalvare(zi(14)));
+  w.localStorage.setItem('talantul-salvat', JSON.stringify({ z: '2026-01-20', n: 140, a: '2026-01-20' })); w.localStorage.setItem('stat:ro', stat(200)); assert.equal(S.amintireSalvare(zi(90)), null); // doar 60 noi
+  w.localStorage.setItem('stat:ro', stat(300)); assert.equal(S.amintireSalvare(zi(30)), null); assert.match(S.amintireSalvare(zi(59)).text, /acum 40 de zile/); assert.ok(!('talantul-salvat' in S.exportaProgres().chei));
+});

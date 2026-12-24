@@ -381,7 +381,21 @@
     const items = (l.quiz || []).map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id, sec: sectiune(l) }, q));
     if (!items.length) { body.append(h('p', { class: 'muted' }, 'Nu există exerciții pentru această lecție.')); return; }
     const nr = intai && intai.l === l.id ? intai.i : null, ceruta = nr == null ? null : q => (q.n || []).includes(nr), amestecate = shuffle(items); intai = null;
-    runQuiz(body, ceruta ? [...amestecate.filter(ceruta), ...amestecate.filter(q => !ceruta(q))] : amestecate, r => schimba(() => { if (S.best[l.id] == null || r.pct > S.best[l.id]) S.best[l.id] = r.pct; if (r.pct >= 70) S.studied[l.id] = true; }));
+    const vechi = dinTrecut(l, 3), set = ceruta ? [...amestecate.filter(ceruta), ...amestecate.filter(q => !ceruta(q))] : amestecate;
+    if (vechi.length) body.append(h('p', { class: 'muted' }, 'La sfârșit: ' + (vechi.length === 1 ? 'o întrebare' : vechi.length + ' întrebări') + ' din lecțiile trecute, ca să nu se uite. Nu intră în scorul lecției.'));
+    runQuiz(body, [...set, ...vechi], r => schimba(() => { if (S.best[l.id] == null || r.pct > S.best[l.id]) S.best[l.id] = r.pct; if (r.pct >= 70) S.studied[l.id] = true; }));
+  }
+
+  /* Întrebări vechi, după cele ale lecției: întâi cele greșite cândva, apoi cele știute; doar din lecții la care s-a răspuns deja,
+     câte una din fiecare lecție. trecut: nu intră în scorul lecției. */
+  function dinTrecut(l, n) {
+    const alese = [];
+    for (const ale of [S.wrong, S.ok]) for (const x of shuffle(allLessons())) {
+      if (x.id === l.id || alese.length >= n || alese.some(q => q.lessonId === x.id)) continue;
+      const q = shuffle((x.quiz || []).map((q, i) => Object.assign({ key: x.id + '#' + i, lessonId: x.id, sec: sectiune(x), trecut: x.title }, q))).find(q => ale[q.key]);
+      if (q) alese.push(q);
+    }
+    return shuffle(alese);
   }
 
   // noțiunile care sunt acum „de repetat" după întrebările din această sesiune
@@ -399,14 +413,14 @@
   }
 
   // playerul comun (shared/exercitii.v1.js); dacă pagina nu l-a încărcat încă, îl aduce acum
-  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=8';
+  const EX_URL = 'https://talantul-in-negot.github.io/shared/exercitii.v1.js?v=12';
   function cuExercitii(body, fn) {
     if (window.Exercitii) return fn();
     const s = document.createElement('script'); s.src = EX_URL; s.onload = fn;
     s.onerror = () => { s.remove(); body.append(h('p', { class: 'fb bad', role: 'status' }, 'Exercițiile nu s-au putut încărca. Verifică internetul și încearcă din nou.')); };
     document.head.append(s);
   }
-  const optEx = extra => Object.assign({ h, rich, plain, shuffle, figura: figure, acelasiRaspuns: cfg.acelasiRaspuns, indiciu: T.indiciu,
+  const optEx = extra => Object.assign({ h, rich, plain, shuffle, figura: figure, acelasiRaspuns: cfg.acelasiRaspuns, indiciu: T.indiciu, cap: q => q.trecut ? 'din lecția „' + plain(q.trecut) + '”' : '',
     laRaspuns(q, ok, mod) {
       // exercițiile generate nu intră în greșelile reținute
       if (!q.gen && q.key) schimba(() => { if (ok) { delete S.wrong[q.key]; S.ok[q.key] = true; } else { delete S.ok[q.key]; S.wrong[q.key] = (S.wrong[q.key] || 0) + 1; } });
@@ -415,14 +429,17 @@
 
   // onDone: doar la setul întreg (scorul lecției); dupa: la fiecare final, și după „Reia greșelile” (pagina își reîmprospătează cifrele)
   function runQuiz(body, items, onDone, dupa) {
-    const reia = (box, lista, gata) => { box.remove(); runQuiz(body, shuffle(lista), gata, dupa); const q = body.querySelector('.q'); if (q) { q.tabIndex = -1; q.style.outline = 'none'; q.focus({ preventScroll: true }); } };
+    const reia = (box, lista, gata) => { box.remove(); runQuiz(body, gata ? [...shuffle(lista.filter(q => !q.trecut)), ...lista.filter(q => q.trecut)] : shuffle(lista), gata, dupa); const q = body.querySelector('.q'); if (q) { q.tabIndex = -1; q.style.outline = 'none'; q.focus({ preventScroll: true }); } };
     cuExercitii(body, () => Exercitii.ruleaza(body, items, optEx({
-      laFinal({ pct, right, total, missed }, box) {
+      laFinal({ missed }, box) {
+        // scorul e al lecției; întrebările din lecțiile trecute se spun separat (la „Reia greșelile” se numără toate)
+        const ale = items.some(q => !q.trecut) ? items.filter(q => !q.trecut) : items, trecute = items.length - ale.length;
+        const total = ale.length, right = ale.filter(q => !missed.includes(q)).length, pct = Math.round(100 * right / total), dinVechi = missed.filter(q => !ale.includes(q)).length;
         onDone && onDone({ pct, right, total });
         dupa && dupa();
         window.FUN && FUN.result(pct);
         const weak = weakNotions(items);
-        box.replaceChildren(...[h('div', { class: 'big' }, pct + '%'), h('p', {}, `${right} din ${total} corecte.`),
+        box.replaceChildren(...[h('div', { class: 'big' }, pct + '%'), h('p', {}, `${right} din ${total} corecte.` + (trecute ? ` Din lecțiile trecute: ${trecute - dinVechi} din ${trecute}.` : '')),
           weak.length > 0 && h('div', { class: 'fb bad' }, h('b', {}, 'Noțiuni de repetat: '), weak.map(w => h('a', { href: `#/l/${w.l.id}/theory`, style: 'margin-right:10px' }, plain(w.term)))),
           weak.length === 0 && missed.length === 0 && !items.some(q => q.gen) && h('div', { class: 'fb ok' }, '✓ Teste trecute. Intră în „Teorie" și apasă „Declar că am înțeles" la noțiunile pe care le-ai înțeles cu adevărat.'),
           h('div', { class: 'row' },

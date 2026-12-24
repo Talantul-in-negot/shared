@@ -25,7 +25,9 @@
     '^': (a, b) => { const e = b.n < ZERO ? -b.n : b.n, r = fr(a.n ** e, a.d ** e); return b.n < ZERO ? fr(r.d, r.n) : r; },
   };
   // „2,5” → 5/2; „1.000” și „1 000” = o mie
-  const dinText = s => { s = s.replace(/[.\s](?=\d{3}(\D|$))/g, '').replace('.', ','); const [a, b = ''] = s.split(','); return fr(B(a + b), ZECE ** B(b.length)); };
+  // „12.500” = 12500, dar „0.125” și „1234.567” sunt zecimale: grupa dinaintea primului punct are 1–3 cifre și nu începe cu 0
+  const MII = /^[1-9]\d{0,2}(?:[. ]\d{3})+(?:,\d+)?$/, faraMii = (s, cu) => MII.test(s) ? s.replace(/[. ]/g, cu) : s;
+  const dinText = s => { s = faraMii(s, '').replace('.', ','); const [a, b = ''] = s.split(','); return fr(B(a + b), ZECE ** B(b.length)); };
   const mii = s => s.length > 4 ? s.replace(/\B(?=(\d{3})+$)/g, ' ') : s;
   // scrierea zecimală, dacă se termină (cel mult 8 zecimale); altfel null
   function zecimal(x) {
@@ -47,7 +49,7 @@
   }
 
   // ---------- citirea expresiei ----------
-  const SUS = '⁰¹²³⁴⁵⁶⁷⁸⁹', NUM = '\\d{1,3}(?:[. ]\\d{3})+(?:,\\d+)?(?!\\d)|\\d+(?:[.,]\\d+)?';
+  const SUS = '⁰¹²³⁴⁵⁶⁷⁸⁹', NUM = '[1-9]\\d{0,2}(?:[. ]\\d{3})+(?:,\\d+)?(?!\\d)|\\d+(?:[.,]\\d+)?';
   const faraSemne = s => [...String(s)].map(c => { const x = c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return x.length === 1 ? x : c; }).join('').toLowerCase();
   function semne(s) {
     return s.replace(new RegExp('[' + SUS + ']+', 'g'), x => '^' + [...x].map(c => SUS.indexOf(c)).join(''))
@@ -66,7 +68,7 @@
       if (m[1]) { if (m[3] === '0') throw 'zero'; fractii = true; t.push({ x: fr(B(m[1]) * B(m[3]) + B(m[2]), B(m[3])), cum: m[1] + ' ' + m[2] + '/' + m[3] }); }
       else if (m[4] && !(t.length && t[t.length - 1] === '^')) { if (/^0+$/.test(m[5])) throw 'zero'; fractii = true; t.push({ x: fr(B(m[4]), B(m[5])), cum: m[4] + '/' + m[5], sus: B(m[4]), jos: B(m[5]) }); }
       else if (m[4]) { re.lastIndex = m.index + m[4].length; t.push({ x: fr(B(m[4])), cum: m[4] }); }
-      else if (m[6]) { if (/^0\d/.test(m[6]) || m[6].length > 14) throw 0; t.push({ x: dinText(m[6]), cum: m[6].replace(/[.](?=\d{3}(\D|$))/g, ' ').replace('.', ',') }); }
+      else if (m[6]) { if (/^0\d/.test(m[6]) || m[6].length > 14) throw 0; t.push({ x: dinText(m[6]), cum: faraMii(m[6], ' ').replace('.', ',') }); }
       else t.push(m[7].replace(/[[{]/, '(').replace(/[\]}]/, ')').replace('/', ':'));
     }
     let i = 0, ops = 0;
