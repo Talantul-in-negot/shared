@@ -1,5 +1,6 @@
 /* Robotelul v2 — motorul comun al asistentului din aplicațiile Talantul în negot.
-   Nu e inteligență artificială: răspunsurile vin din conținutul fiecărei aplicații.
+   Răspunsurile vin din conținutul fiecărei aplicații, nu de la o inteligență artificială. Excepție: butonul „Întreabă AI-ul”
+   (pornit prin AI_URL), pentru întrebările la care aplicația nu are răspuns.
 
    Motorul se ocupă de: mascota (butonul cu robotul), fereastra de întrebări, sugestii,
    deschidere/închidere (și Escape), robotul 3D (three.js) cu reacții, salut și privire.
@@ -33,6 +34,8 @@
   'use strict';
   // three.js stă lângă motor (shared/vendor), pe același site cu aplicațiile: nicio sursă din afară nu rulează în pagini.
   const THREE_URL = ((typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || 'https://talantul-in-negot.github.io/shared/robotel.v2.js').replace(/[^/]*$/, '') + 'vendor/three.r128.min.js';
+  // adresa serverului „Întreabă AI-ul” (ai/worker.mjs), după publicarea lui; goală = robotul nu are butonul
+  const AI_URL = 'https://talantul-ai.mail4sergiu.workers.dev';
   if (typeof window !== 'undefined' && window.Robotel && window.Robotel.v === 2) return;
 
   // ---------- sărbătoarea cu iconiță (realizări) ----------
@@ -605,6 +608,9 @@
       stil: true, panou: null, mascota: null, svg: ROBOT, clasaSugestie: 'askq', clasa3D: 'bot3d',
       marime: { mic: 64, mare: 100, fata: [40, 46] }, priveste: null, treiD: true,
     }, cfg || {});
+    // unde pagina nu lasă legături spre server (CSP, ca în citim-impreuna), butonul nu apare
+    const adresaAI = () => { const u = cfg.ai === false ? '' : cfg.ai || AI_URL, csp = document.querySelector('meta[http-equiv="Content-Security-Policy" i]'); return csp && !csp.content.includes(u) ? '' : u; };
+    if (adresaAI()) cfg.nota = 'Răspunsurile vin din aplicație. Doar cele de la „Întreabă AI-ul” sunt scrise de o inteligență artificială.';
     if (cfg.svg !== ROBOT) R.svg = cfg.svg;
     if (cfg.sinonime) R.sin = cfg.sinonime;
     R.clasaSug = cfg.clasaSugestie;
@@ -1022,7 +1028,7 @@
           acumBtn ? cardul(h('p', {}, 'Când ești gata, facem împreună un pas mic:'), acumBtn) : null].filter(Boolean), gasit: null, tacut: true };
         case 'salut': return da(cardul(h('p', {}, 'Salut! Cu ce începem?'), acumBtn, ...incearca(2)));
         case 'multumesc': return da(cardul(h('p', {}, 'Cu drag! Spor la învățat.'), acumBtn));
-        case 'cine': return da(cardul(h('p', {}, 'Sunt robotelul aplicației. ' + sunt), h('p', {}, 'Răspund din ce e scris în aplicație. Când nu știu, îți notez întrebarea doar pe acest dispozitiv, ca să se vadă ce lipsește.'), intreaba('Ce poți să faci?')));
+        case 'cine': return da(cardul(h('p', {}, 'Sunt robotelul aplicației. ' + sunt), h('p', {}, 'Răspund din ce e scris în aplicație. Când nu știu, îți notez întrebarea doar pe acest dispozitiv, ca să se vadă ce lipsește.' + (adresaAI() ? ' La unele poți apăsa „Întreabă AI-ul”: atunci răspunde o inteligență artificială, care poate greși.' : '')), intreaba('Ce poți să faci?')));
         case 'poti': case 'ajutor': {
           const x = curenta();
           return da(cardul(h('p', {}, 'Te ajut să faci pasul următor:'), h('ul', { style: 'margin:.2em 0 .5em 1.1em;padding:0;font-size:.9rem' }, LISTA_POT().map(t => h('li', {}, t))), h('p', {}, sunt)),
@@ -1146,6 +1152,43 @@
       return b;
     }
 
+    // ---------- „Întreabă AI-ul” ----------
+    /* Numai când aplicația nu știe răspunsul și numai dacă elevul apasă butonul. Întrebarea pleacă la serverul din ai/worker.mjs.
+       Cât timp adresa e goală, butonul nu apare. cfg.ai: altă adresă, sau false = fără buton. */
+    const aiAzi = () => { let x = null; try { x = JSON.parse(localStorage.getItem('talantul-ai-azi')); } catch (e) { /* stocare oprită */ } const zi = new Date().toDateString(); return x && x.zi === zi ? x : { zi, n: 0 }; };
+    // la gramatică modelul greșește (probă din dec. 2026), iar datele personale nu pleacă de pe dispozitiv
+    const FARA_AI = /\b(?:verb\w*|substantiv\w*|adjectiv\w*|pronum\w*|adverb\w*|numeral\w*|articol\w*|predicat\w*|subiect\w*|complement\w*|atribut\w*|propoziti\w*|fraz[ae]\w*|conjug\w*|declin\w*|gramatic\w*|ortograf\w*|cratim\w*|se scrie|scriu corect|corect)\b/;
+    const poateAI = q => adresaAI() && q.length >= 8 && q.length <= 300 && /\s/.test(q) && !/@|\d[\d .-]{6,}\d/.test(q) && !FARA_AI.test(norm(q)) && !((x => x && !x.gata)(curenta()));
+    const curat = t => String(t).replace(/[ţşŢŞ]/g, c => ({ ţ: 'ț', ş: 'ș', Ţ: 'Ț', Ş: 'Ș' }[c])).replace(/\\[()[\]]|\*\*|__|`|^#+\s*/gm, '').replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2').replace(/\\(?:cdot|times)/g, '·').replace(/\\[a-z]+/gi, '').trim();
+    function cardAI(q) {
+      const jos = h('p', { class: 'helper-kind' }, 'Întrebarea pleacă de pe dispozitiv la un serviciu de inteligență artificială. Nu scrie nume sau alte date despre tine.');
+      const b = h('button', { type: 'button', class: 'btn sec rb-act rb-ai', onclick: async () => {
+        const azi = aiAzi();
+        const spune = (...t) => card.replaceChildren(...t.map(x => typeof x === 'string' ? h('p', {}, x) : x));
+        if (azi.n >= 20) return spune('Ai întrebat de 20 de ori azi. Mâine poți întreba din nou.');
+        b.disabled = true; b.textContent = 'Mă gândesc…';
+        try {
+          const r = await fetch(adresaAI(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q }), signal: AbortSignal.timeout(30000) });
+          const j = await r.json();
+          if (!r.ok || !j.text) return spune(j.eroare === 'azi' ? 'AI-ul și-a terminat porția de azi. Încearcă mâine.' : j.eroare === 'des' ? 'Prea multe întrebări deodată. Așteaptă un minut și întreabă din nou.' : 'AI-ul nu a răspuns. Încearcă mai târziu.');
+          try { localStorage.setItem('talantul-ai-azi', JSON.stringify({ zi: azi.zi, n: azi.n + 1 })); } catch (e) { /* stocare oprită */ }
+          spune(h('p', { class: 'helper-kind' }, 'Răspuns de la AI · poate greși'), h('p', { style: 'white-space:pre-wrap' }, curat(j.text)), h('p', { class: 'helper-kind' }, 'Dacă e ceva important, verifică în manual sau întreabă un adult.'));
+        } catch (e) { spune('Nu pot ajunge la AI. Verifică internetul și încearcă din nou.'); }
+      } }, '✨ Întreabă AI-ul');
+      const card = cardul(b, jos, intreaba('Pentru părinți'));
+      return card;
+    }
+
+    // ce trebuie să știe un adult: cerut de politica Cloudflare pentru AI (să se spună că răspunde un AI și cu ce reguli)
+    const despreAI = () => cardul(h('p', { class: 'helper-kind' }, 'Pentru părinți: „Întreabă AI-ul”'), h('ul', { style: 'margin:.2em 0 .2em 1.1em;padding:0;font-size:.9rem' }, [
+      'Când aplicația nu știe răspunsul, copilul poate apăsa „Întreabă AI-ul”. Răspunde un program de inteligență artificială (gpt-oss).',
+      'Se trimite doar textul întrebării, la serviciul Cloudflare. Adresa de internet e folosită numai ca să limiteze numărul de întrebări.',
+      'Nu cerem nume, cont sau e-mail și nu salvăm întrebările.',
+      'Răspunsurile pot fi greșite: ce e important se verifică în manual sau cu un adult.',
+      'Reguli: doar întrebări de învățat și de cultură generală; fără nume, adrese, telefoane sau alte date personale.',
+      'Cel mult 20 de întrebări pe zi pe un dispozitiv. Nimic nu pleacă dacă butonul nu e apăsat.',
+    ].map(t => h('li', {}, t))));
+
     // ---------- întrebări ----------
     const bubble = cfg.intrebare || (q => h('div', { class: 'helper-q' }, q));
     function say(q, noduri) {
@@ -1157,6 +1200,7 @@
     }
     function ask(q) {
       q = String(q).trim(); if (!q) return;
+      if (adresaAI() && /^(pentru parinti|despre ai)\b/.test(norm(q))) { if (input) input.value = q; return say(q, [despreAI()]); }
       // statisticile (shared/statistici.v1.js), dacă aplicația le încarcă: „Cum mă descurc?”, „Ce greșeli am făcut?”
       const st = typeof window !== 'undefined' && window.Statistici && window.Statistici.raspunde ? window.Statistici.raspunde(q, R) : null;
       const ce0 = intentie(q), asteptat = ce0 ? null : antrenor && antrenor.asteapta(q), ce = ce0 || asteptat, aplicatia = () => st || (cfg.raspunde || raspunsImplicit)(q, R);
@@ -1179,7 +1223,10 @@
           alta = alta || altaMaterie(q, locul());
           if (b) r = b;
           else if (alta) r = r.gasit === false ? { noduri: [cardMaterie(alta)], gasit: null } : { noduri: (r.noduri || []).concat(cardMaterie(alta)), gasit: r.gasit };
-          else noteazaFara(q, locul());
+          else {
+            noteazaFara(q, locul());
+            if (!ce && !st && poateAI(q)) r = Object.assign({}, r, { noduri: (r.noduri || []).concat(cardAI(q)) });
+          }
         }
       }
       if (input) input.value = q;

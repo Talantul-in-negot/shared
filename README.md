@@ -114,6 +114,7 @@ Scopul lui, la fel în toate aplicațiile: ajută elevul să facă pasul următo
 - **După două greșeli la rând**, la exersare, se oferă să arate regula. După „Nu acum” tace 10 răspunsuri.
 - **Altă materie:** când aplicația nu știe răspunsul, dar cuvintele țin de alta (`MATERII`), arată un link spre ea.
 - **Întrebările fără răspuns** rămân doar pe dispozitiv (`robotel:fara-raspuns`, cel mult 100; nu intră în „Salvează progresul”). Le vezi scriind robotului „Întrebări fără răspuns”.
+- **„Întreabă AI-ul”** (adresa e în `AI_URL` din `robotel.v2.js`; gol = oprit): când aplicația nu știe răspunsul, elevul poate trimite întrebarea la gpt-oss, prin serverul din `ai/worker.mjs` (Cloudflare Workers AI, plan gratuit). Nu apare la gramatică, la întrebări cu date personale și cât timp e un exercițiu deschis; cel mult 20 pe zi pe dispozitiv. Pornire: în folderul `ai`, `npx wrangler login`, apoi `npx wrangler deploy`; adresa primită se pune în `AI_URL`. Într-o pagină cu CSP care nu permite serverul, butonul nu apare. `ai: false` în `init` îl oprește într-o aplicație.
 
 Ce poate da aplicația în `init`, totul opțional:
 
