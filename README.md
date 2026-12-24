@@ -136,7 +136,6 @@ Ce poate da aplicația în `init`, totul opțional:
 | `notiuni: () => [{ nume, text }]` | noțiunile pentru „diferența dintre…”, dacă nu sunt în `glosar`; gata făcute în `Lectii.notiuni` |
 | `evaluare` | proba din Evaluarea Națională: `'romana'` sau `'matematica'` |
 | `planLectie`, `testul` | cuvintele planului: „citește”, „învață cuvintele”; „test”, „interviu” |
-| `voce: false` | fără butonul „Citește” |
 | `app` | numele aplicației, când nu pornește `Statistici` |
 
 În aplicațiile de lecții, primele trei vin gata din `Lectii.pasi`, `Lectii.exerseaza` și `Lectii.regula`.
@@ -169,7 +168,6 @@ Pagina de start citește planurile cu `Antrenor.planuri()` și le pune în rezum
 ### Comune, fără cod în aplicații
 
 - **„Diferența dintre X și Y”** pune cele două explicații alături (din `notiuni` sau din glosar). Noțiunea trebuie să se numească chiar așa; dacă lipsește una, robotul o spune.
-- **Citit cu voce tare:** butonul „🔊 Citește” apare sub răspuns numai dacă dispozitivul are o voce românească. Folosește vocea dispozitivului, nu descarcă nimic. `voce: false` îl oprește (`engleza`, `germana`).
 
 - **Reacția robotului:** după fiecare răspuns care întoarce `gasit` (true/false), `ask()` pune singur robotul pe `happy` / `worry`. `laRaspuns: (gasit, q) => …` e cârligul aplicației pentru animațiile ei (de ex. mascota 2D).
 - **Salutul:** `salut: 'text'` (și opțional `salutNod: text => nod`) apare când panoul se deschide gol; nu pune clasa `answered`, deci sugestiile rămân la vedere.

@@ -485,13 +485,6 @@
     const n = ' ' + norm(t.replace(/\*\*|\[\[|\]\]|\{\{|\}\}/g, '')) + ' '; // marcajele pot tăia cuvântul: „scr{{ii}}”
     return lista.some(r => n.includes(' ' + norm(r) + ' ')) ? null : t;
   }
-  /* Textul pentru citit cu voce tare: fără emoji, cu semnele spuse în cuvinte, tăiat în propoziții (vocile unor browsere se opresc după
-     vreo 15 secunde de text). */
-  function rostit(text) {
-    let t = String(text).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/[„”"«»*_`]/g, '');
-    t = t.replace(/(\d) ?km\/h\b/g, '$1 kilometri pe oră').replace(/(\d) ?m\/s\b/g, '$1 metri pe secundă').replace(/ ?≈ ?/g, ' aproximativ ').replace(/ ?= ?/g, ' egal ').replace(/ ?[·×] ?/g, ' ori ').replace(/(\d) ?: ?(?=\d)/g, '$1 împărțit la ').replace(/(\d|\)) ?\+ ?/g, '$1 plus ').replace(/(\d|\)) [-−–] /g, '$1 minus ').replace(/(^|[\s(])[-−](?=\d)/g, '$1minus ').replace(/(\d)\/(?=\d)/g, '$1 supra ').replace(/²/g, ' la pătrat').replace(/³/g, ' la a treia').replace(/ ?→ ?/g, ', ');
-    return t.split(/\n+|(?<=[.!?;]) +/).map(x => x.replace(/\s+/g, ' ').trim()).filter(x => /[\p{L}\d]/u.test(x));
-  }
   // prima propoziție a unei explicații mai lungi („pe scurt”); null dacă explicația e deja scurtă
   function peScurt(text) {
     const t = String(text || '').trim(), re = /[.!?](?=\s+[„"]?\p{Lu})/gu; let m;
@@ -594,7 +587,7 @@
     return o;
   }
 
-  const R = { v: 2, litere, intentie, douaNotiuni, limita, altaMaterie, ascunde, raspunsuriBune, rostit, peScurt, alegeSet, materii: MATERII, faraRaspuns, intrebare: intrebareNoua, raspuns: raspunsNou, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, sarbatoreste() {}, titlu() {}, ask() {}, say() {}, react() {} };
+  const R = { v: 2, litere, intentie, douaNotiuni, limita, altaMaterie, ascunde, raspunsuriBune, peScurt, alegeSet, materii: MATERII, faraRaspuns, intrebare: intrebareNoua, raspuns: raspunsNou, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, sarbatoreste() {}, titlu() {}, ask() {}, say() {}, react() {} };
   let started = false;
 
   R.init = function (cfg) {
@@ -1123,44 +1116,14 @@
       if (s) propune(s.text, s.buton, () => { close(); st.deschide(); });
     }, 1500);
 
-    // ---------- citit cu voce tare ----------
-    /* Vocea din telefon sau calculator, nimic de descărcat. Butonul apare doar unde există o voce românească: alta ar citi româna
-       cu accent străin. cfg.voce: false = fără buton (engleza și germana au pronunția lor, lângă fiecare cuvânt). */
-    const vorbire = typeof window !== 'undefined' && window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
-    const voceaRo = () => { try { return vorbire.getVoices().find(v => /^ro\b/i.test(v.lang.replace('_', '-'))) || null; } catch (e) { return null; } };
-    let citeste = null; // butonul care citește acum
-    function taci() { if (!citeste) return; const b = citeste; citeste = null; b.textContent = '🔊 Citește'; vorbire.cancel(); }
-    function deCitit(noduri) { // propozițiile din răspuns, fără butoane, desene și cod
-      let t = '';
-      const umbla = n => {
-        if (n.nodeType === 3) { t += n.textContent; return; }
-        if (n.nodeType !== 1 || n.hidden || n.classList.contains('rb-parinti') || /^(select|input|svg|style|script|a|pre)$/i.test(n.tagName) || (n.tagName === 'BUTTON' && !n.classList.contains('opt'))) return;
-        n.childNodes.forEach(umbla);
-        if (/^(p|li|div|h[1-6]|tr|td|br|button)$/i.test(n.tagName)) t += '\n';
-      };
-      noduri.forEach(umbla);
-      return rostit(t);
-    }
-    if (vorbire) { try { vorbire.getVoices(); } catch (e) { /* se încarcă la prima cerere */ } window.addEventListener('pagehide', taci); }
-    function butonCitit(noduri) {
-      if (!vorbire || cfg.voce === false || !voceaRo()) return null;
-      const b = h('button', { type: 'button', class: 'btn sec rb-act rb-citit', onclick: () => {
-        if (citeste === b) return taci();
-        taci(); vorbire.cancel();
-        const v = voceaRo(), l = deCitit(noduri); if (!v || !l.length) return;
-        citeste = b; b.textContent = '⏹ Oprește';
-        l.forEach((x, i) => { const u = new window.SpeechSynthesisUtterance(x); u.voice = v; u.lang = v.lang; u.rate = .95; if (i === l.length - 1) u.onend = u.onerror = () => { if (citeste === b) { citeste = null; b.textContent = '🔊 Citește'; } }; vorbire.speak(u); });
-      } }, '🔊 Citește');
-      return b;
-    }
-
     // ---------- „Întreabă AI-ul” ----------
     /* Numai când aplicația nu știe răspunsul și numai dacă elevul apasă butonul. Întrebarea pleacă la serverul din ai/worker.mjs.
-       Cât timp adresa e goală, butonul nu apare. cfg.ai: altă adresă, sau false = fără buton. */
+       Cât timp adresa e goală, butonul nu apare. cfg.ai: altă adresă, sau false = fără buton;
+       cfg.faraAI(q): true = la întrebarea asta aplicația nu vrea butonul (citim-impreuna: referințele biblice). */
     const aiAzi = () => { let x = null; try { x = JSON.parse(localStorage.getItem('talantul-ai-azi')); } catch (e) { /* stocare oprită */ } const zi = new Date().toDateString(); return x && x.zi === zi ? x : { zi, n: 0 }; };
     // la gramatică modelul greșește (probă din dec. 2026), iar datele personale nu pleacă de pe dispozitiv
     const FARA_AI = /\b(?:verb\w*|substantiv\w*|adjectiv\w*|pronum\w*|adverb\w*|numeral\w*|articol\w*|predicat\w*|subiect\w*|complement\w*|atribut\w*|propoziti\w*|fraz[ae]\w*|conjug\w*|declin\w*|gramatic\w*|ortograf\w*|cratim\w*|se scrie|scriu corect|corect)\b/;
-    const poateAI = q => adresaAI() && q.length >= 8 && q.length <= 300 && /\s/.test(q) && !/@|\d[\d .-]{6,}\d/.test(q) && !FARA_AI.test(norm(q)) && !((x => x && !x.gata)(curenta()));
+    const poateAI = q => adresaAI() && q.length >= 8 && q.length <= 300 && /\s/.test(q) && !/@|\d[\d .-]{6,}\d/.test(q) && !FARA_AI.test(norm(q)) && !(cfg.faraAI && cfg.faraAI(q)) && !((x => x && !x.gata)(curenta()));
     const curat = t => String(t).replace(/[ţşŢŞ]/g, c => ({ ţ: 'ț', ş: 'ș', Ţ: 'Ț', Ş: 'Ș' }[c])).replace(/\\[()[\]]|\*\*|__|`|^#+\s*/gm, '').replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2').replace(/\\(?:cdot|times)/g, '·').replace(/\\[a-z]+/gi, '').trim();
     function cardAI(q) {
       // se deschide pe loc: întrebarea și răspunsul rămân pe ecran
@@ -1198,9 +1161,7 @@
     const bubble = cfg.intrebare || (q => h('div', { class: 'helper-q' }, q));
     function say(q, noduri) {
       pop.classList.add('answered');
-      taci();
-      const b = butonCitit(noduri);
-      out.replaceChildren(...(q != null ? [bubble(q)] : []), ...noduri, ...(b ? [b] : []));
+      out.replaceChildren(...(q != null ? [bubble(q)] : []), ...noduri);
       out.scrollTop = 0;
     }
     function ask(q) {
@@ -1264,7 +1225,7 @@
       if (input) setTimeout(() => input.focus({ preventScroll: true }), 50);
     }
     function close() {
-      pop.hidden = true; document.body.classList.remove('helper-open'); taci();
+      pop.hidden = true; document.body.classList.remove('helper-open');
       if (cfg.laInchidere) cfg.laInchidere(R);
     }
     const toggle = () => pop.hidden ? open() : close();

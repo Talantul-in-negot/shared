@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import worker, { ORIGINE, textul } from '../ai/worker.mjs';
+import worker, { textul } from '../ai/worker.mjs';
+
+const ORIGINE = 'https://talantul-in-negot.github.io';
 
 const COD = fs.readFileSync(path.resolve(import.meta.dirname, '../robotel.v2.js'), 'utf8');
 const ferestre = [];
@@ -23,6 +25,11 @@ test('butonul apare doar la întrebările fără răspuns, fără gramatică și
   const w = porneste({ ai: 'https://ai.test/', glosar: [['fotosinteză', 'tab', null, 'DEF']] });
   assert.ok(buton(w, NECUNOSCUT));
   for (const q of ['Ce este fotosinteza?', 'Ce fel de verb este a fi?', 'Cum se scrie corect nu fii rău?', 'scrie-mi la ana@exemplu.ro te rog', 'sună-mă la 0712 345 678 acum', 'salut', 'sunt trist si mi-e frica', 'xyzq']) assert.equal(buton(w, q), null, q);
+});
+
+test('aplicația poate opri butonul la anumite întrebări (cfg.faraAI)', () => {
+  const w = porneste({ ai: 'https://ai.test/', faraAI: q => /^Ioan/.test(q) });
+  assert.equal(buton(w, 'Ioan 3 cu 16'), null); assert.ok(buton(w, NECUNOSCUT));
 });
 
 test('nota de jos și „Cine ești?” spun adevărul despre AI', () => {

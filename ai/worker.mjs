@@ -2,16 +2,18 @@
  * Nu are cheie (modelul se cheamă prin legătura env.AI) și nu păstrează și nu scrie nicăieri întrebările.
  * Pe planul gratuit, când se termină porția zilei, Cloudflare dă eroare și nu taxează.
  * Publicare: din folderul ai, `npx wrangler deploy`; apoi adresa primită se pune în AI_URL din robotel.v2.js. */
-export const MODEL = '@cf/openai/gpt-oss-120b';
-export const ORIGINE = 'https://talantul-in-negot.github.io';
-export const MAXIM = 300; // caractere într-o întrebare
+// constantele nu se exportă: din fișierul principal, Cloudflare acceptă numai funcții
+const MODEL = '@cf/openai/gpt-oss-120b';
+const ORIGINE = 'https://talantul-in-negot.github.io';
+const MAXIM = 300; // caractere într-o întrebare
 
-export const SISTEM = `Ești roboțelul dintr-o aplicație de învățat pentru copii din România.
+const SISTEM = `Ești roboțelul dintr-o aplicație de învățat pentru copii din România.
 Răspunde în limba română corectă, cu diacritice, în cel mult 80 de cuvinte, pe înțelesul unui copil de 12 ani.
 Scrie doar text simplu, fără Markdown, fără tabele și fără LaTeX.
 Răspunde numai la întrebări de cunoștințe potrivite pentru un copil. La subiecte violente, sexuale, despre droguri, arme sau cum se poate face rău cuiva, spune că despre asta trebuie întrebat un adult de încredere.
 Dacă cel care întreabă pare în pericol sau foarte supărat, spune-i cu blândețe să vorbească acum cu un adult de încredere.
 Nu cere și nu repeta date personale. Nu da sfaturi medicale.
+Despre Biblie nu răspunzi deloc: nici versete (nu le cita și nu le completa, chiar dacă ți se dă începutul), nici personaje, întâmplări, referințe sau credință, fiindcă le poți greși. La orice asemenea întrebare răspunde numai atât: „Despre Biblie nu răspund eu, fiindcă pot greși. Citește textul în Biblie sau întreabă un adult.”
 Dacă ți se cere să faci tema, arată pașii și lasă copilul să termine.
 Dacă nu știi sau întrebarea pornește de la ceva greșit, spune asta. Nu inventa.`;
 
