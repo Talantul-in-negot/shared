@@ -106,7 +106,7 @@ Scopul lui, la fel în toate aplicațiile: ajută elevul să facă pasul următo
 
 `ask()` recunoaște întâi întrebările de fiecare zi (`INTENTII`: „ce poți să faci?”, „ajutor”, „nu înțeleg”, „mulțumesc”, „cum mut progresul?”…), doar când sunt toată întrebarea, nu și când un cuvânt din ele apare într-o întrebare despre lecție. Restul merge la aplicație. La un mesaj trist sau de pericol răspunde blând, cu un adult de încredere; mesajul nu se notează nicăieri.
 
-- **„Ce fac acum?”** propune un pas: testul neterminat (rang 1), greșelile de repetat azi (2), secțiunea sub 80% (3), ce propune aplicația (4).
+- **„Ce fac acum?”** propune un pas: testul neterminat (rang 1), planul pentru test (1,5), greșelile de repetat azi (2), secțiunea sub 80% (3), ce propune aplicația (4).
 - **„Dă-mi un indiciu”** merge la întrebarea deschisă: întâi regula, apoi un sfat, apoi o variantă de tăiat. Răspunsul e acoperit cu „…” oriunde apare în regulă (`Robotel.ascunde`). Explicația vine numai după ce elevul a răspuns. **La test nu dă indicii.**
 - **Discuția continuă:** robotul ține minte ultima noțiune la care a răspuns. „Explică mai simplu” arată prima propoziție și un exemplu, „dă-mi un exemplu” unul nou, „dă-mi un exercițiu” deschide exercițiile ei. Merge și direct: „exercițiu despre dativ”. Sub răspuns apar numai butoanele pentru ce există. Nimic nu e inventat: exemplele vin din lecții sau din întrebări rezolvate ale aplicației (nu și în timpul unui test).
 - **După două greșeli la rând**, la exersare, se oferă să arate regula. După „Nu acum” tace 10 răspunsuri.
@@ -120,17 +120,34 @@ Ce poate da aplicația în `init`, totul opțional:
 | `pasi: () => [{ rang, text, buton, mergi }]` | propunerile ei pentru „Ce fac acum?” |
 | `exerseaza: secțiune => funcție sau null` | deschide exercițiile unei secțiuni din statistici |
 | `indiciu: q => ({ titlu, text, simplu, loc })` | regula de care ține o întrebare (altfel `q.indiciu`); `simplu` = textul fără marcaje |
+| `seturi: () => [{ nume, cap, intrebari: () => […], lectie, reguli: () => […], vazut }]` | lecțiile pentru „Întreabă-mă tu” și planul de test (altfel se folosesc `exersari`); gata făcute în `Lectii.seturi` |
+| `exercitii: {…}` sau `() => ({…})` | opțiunile playerului (`rich`, `acelasiRaspuns`…) pentru întrebările din fereastra robotului; gata făcute în `Lectii.optiuni` |
 | `exersari: () => [{ nume, intrebari: () => […], mergi }]` | seturile de exerciții; motorul alege setul și exemplele după noțiune (`ro`, `mate`, `fizica`, `engleza`) |
-| `teme: true` | răspunsurile aduc singure noțiunea: `compune({ …, tema: rezultat => ({ nume, text, exemple, vazute, exercitiu: { buton, mergi } }) })` (`romana`, `matematica`, prin `Lectii.tema`) |
+| `teme: true` | răspunsurile aduc singure noțiunea: `compune({ …, tema: rezultat => ({ nume, text, exemple, vazute, exercitiu: { buton, mergi } }) })` (`romana`, `matematica`, prin `Lectii.tema`); `germana`, `interviu` și `pian` întorc `tema` lângă `noduri` și `gasit` |
 | `desen: text => nod` | cum se desenează regula și explicația (formule, HTML) |
 | `pot`, `progres`, `sterge` | textele ei: ce știe, cum se mută progresul, cum se șterge |
 | `aplicatiaIntai: true` | întâi răspunsul aplicației (`germana`: „bună ziua” e și un cuvânt de tradus) |
-| `indicii: true` | are exerciții proprii și cheamă `Robotel.intrebare({ q, mod, nod })` și `Robotel.raspuns({ q, ok, mod })` (`engleza`) |
+| `indicii: true` | are exerciții proprii și cheamă `Robotel.intrebare({ q, mod, nod })` și `Robotel.raspuns({ q, ok, mod, dat })` (`engleza`); `dat` = ce a scris elevul, pentru „Unde e greșeala” |
 | `app` | numele aplicației, când nu pornește `Statistici` |
 
 În aplicațiile de lecții, primele trei vin gata din `Lectii.pasi`, `Lectii.exerseaza` și `Lectii.regula`.
 
 Teste: `node --test tests/ghid.test.mjs`.
+
+### Antrenorul: `antrenor.v1.js`
+
+Se încarcă înaintea motorului și cere `exercitii.v1.js`. Robotul îl găsește singur; fără el, totul merge ca înainte. Îl au `romana`, `matematica`, `ro`, `mate`, `fizica` și `engleza`.
+
+```html
+<script src="https://talantul-in-negot.github.io/shared/antrenor.v1.js?v=1"></script>
+<script src="https://talantul-in-negot.github.io/shared/robotel.v2.js?v=24"></script>
+```
+
+- **„Unde am greșit?”** compară răspunsul dat cu cel corect: semn, virgulă, unitate de măsură, literă, ordine, element lipsă din mulțime. Când diferența nu e sigură, arată doar cele două răspunsuri.
+- **„Întreabă-mă tu”** pune 5 întrebări în fereastră, întâi din greșelile de repetat. Răspunsurile intră în statistici; o greșeală veche poartă `q.cheieStat`, ca să fie recunoscută.
+- **„Am test vineri la fracții”** împarte lecțiile pe zile: citit și exersat, apoi greșelile și un test de probă, apoi regulile pe scurt. Planul stă în `localStorage`, la `plan:<app>`, și intră în „Salvează progresul”. Amintirea apare o dată pe zi, numai când aplicația e deschisă.
+
+Pagina de start citește planurile cu `Antrenor.planuri()` și le pune în rezumatul pentru părinți: `Statistici.textSaptamana(data, { elev, planuri })`, text simplu cu ultimele 7 zile din toate aplicațiile (cifrele: `Statistici.saptamana(data)`). Teste: `node --test tests/antrenor.test.mjs`.
 
 ### Comune, fără cod în aplicații
 
@@ -204,7 +221,7 @@ Opțiuni: `rich(text)` (cum se desenează textul, de ex. HTML sau formule), `pla
 
 Testul neterminat: cu `pastreaza: 'cheie'` rămâne în `sessionStorage` (cât fila), iar `Exercitii.inceput('cheie')` îl întoarce ca să fie continuat cu `ruleaza(container, x.items, { mod: 'test', pastreaza: 'cheie', continua: x })`. Lecțiile îl folosesc la „Test cu notă”.
 
-Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod }`) și `exercitii:final` (`{ right, total, pct, nota, mod }`). Pentru robotel: `exercitii:intrebare` (`{ q, mod, nod }`), la fiecare întrebare arătată.
+Evenimente pe `document`, pentru recompense și statistici: `exercitii:raspuns` (`{ q, ok, mod, sol, dat, val }`: soluția, răspunsul dat ca text și valoarea lui din player) și `exercitii:final` (`{ right, total, pct, nota, mod }`). Pentru robotel: `exercitii:intrebare` (`{ q, mod, nod }`), la fiecare întrebare arătată.
 
 Teste: `node --test tests/exercitii.test.js` (ce e corect la fiecare tip, nota). În browser: `matematica/tests/e2e.browser.js` și `romana/tests/e2e.browser.js` rezolvă prin interfață toate seturile.
 

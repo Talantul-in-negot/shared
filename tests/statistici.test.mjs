@@ -568,3 +568,30 @@ test('comparația cu săptămâna trecută apare doar cu destule răspunsuri', (
   assert.deepEqual(S.comparatie({ z: { '2026-11-14': [10, 8], '2026-11-07': [20, 10] } }, now), { acum: 80, inainte: 50 });
   assert.equal(S.comparatie({ z: { '2026-11-14': [10, 8], '2026-11-07': [3, 0] } }, now), null);
 });
+
+test('săptămâna: ultimele 7 zile din toate aplicațiile, pe secțiuni, cu greșelile nereluate', () => {
+  curat();
+    const zi = n => new Date(2026, 11, 23 - n, 12), pune = (app, e, s, n, ok, ev = {}) => S.log(app, Object.assign({ e, s, ok }, ev), zi(n));
+    for (let i = 0; i < 4; i++) pune('matematica', 'Matematică', 'Procente', 0, true, { q: 'p' + i, c: 'x' });
+    pune('matematica', 'Matematică', 'Procente', 2, false, { q: 'Cât e 20% din 50?', c: '10', a: '20' });
+    pune('matematica', 'Matematică', 'Rapoarte', 2, false, { q: 'r', c: '1', a: '2' }); pune('matematica', 'Matematică', 'Rapoarte', 0, true, { q: 'r', c: '1' }); // reluată cu bine
+    pune('romana', 'Limba română', 'Verbul', 6, true, { q: 'v', c: 'da' });
+    pune('romana', 'Limba română', 'Vechi', 7, false, { q: 'veche', c: 'da', a: 'nu' }); pune('ro', 'Verbul', 'X', 20, true, { q: 'y' });
+    const s = S.saptamana(zi(0));
+    assert.deepEqual([s.de, s.pana, s.zile, s.n, s.ok, s.inainte], ['2026-12-17', '2026-12-23', 3, 8, 6, 1]);
+    assert.deepEqual(s.aplicatii.map(a => a.app), ['matematica', 'romana']);
+    assert.deepEqual(s.aplicatii[0].sectiuni, [{ s: 'Procente', n: 5, ok: 4 }, { s: 'Rapoarte', n: 2, ok: 1 }]);
+    assert.deepEqual(s.aplicatii[0].greu, [{ s: 'Procente', n: 1, ex: { q: 'Cât e 20% din 50?', c: '10', a: '20' } }]);
+    const t = S.textSaptamana(zi(0), { elev: 'Ana', planuri: [{ app: 'matematica', t: '2026-12-25', n: 'fracții' }] });
+    assert.match(t, /17 decembrie – 23 decembrie\nElev: Ana\nZile cu exerciții: 3 din 7. Răspunsuri: 8, din care corecte 75%/);
+    assert.match(t, /Matematică: 7 răspunsuri, 71% corecte\n {2}S-a lucrat la: Procente \(4 din 5\); Rapoarte \(1 din 2\)\n {2}Mai greu: Procente \(1 greșeală\)\n {2}Exemplu: Cât e 20% din 50\?\n {4}Răspuns dat: 20. Corect: 10\./);
+    assert.match(t, /Teste care urmează:\n {2}vineri, 25 decembrie: Matematică, fracții/); assert.match(t, /Cereți o explicație cu voce tare despre „Procente”/);
+    assert.doesNotMatch(t, /Vechi|undefined|NaN|null/);
+    assert.match(S.textSaptamana(new Date(2027, 5, 1)), /nu sunt răspunsuri/);
+    assert.equal(Object.keys(JSON.parse(mem['stat:matematica']).w).length, 2);
+});
+
+test('planul pentru test se mută odată cu progresul', () => {
+  curat(); mem['plan:matematica'] = '{"t":"2026-12-25"}'; mem.altceva = '1';
+  const o = S.exportaProgres(); assert.deepEqual(Object.keys(o.chei), ['plan:matematica']); curat(); assert.equal(S.importaProgres(o).ok, true); assert.equal(mem['plan:matematica'], '{"t":"2026-12-25"}');
+});

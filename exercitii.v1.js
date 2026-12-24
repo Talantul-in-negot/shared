@@ -18,7 +18,7 @@
  *   indiciu (textul de sub câmpul de completare), figura(q), laRaspuns(q, ok, mod), laFinal(rezultat, cutie),
  *   dinNou() (butonul „Test nou”), pastreaza: 'cheie' (testul neterminat rămâne în fila aceasta, și după reîncărcare), texte: { … } (vezi TEXTE).
  * Testul păstrat: Exercitii.inceput(cheie) → { items, i, … } sau null; se continuă cu ruleaza(container, inceput.items, { mod: 'test', pastreaza: cheie, continua: inceput }).
- * Evenimente pe document (pentru recompense, statistici): 'exercitii:raspuns' { q, ok, mod, sol (răspunsul corect, text), dat (răspunsul dat, text) } și
+ * Evenimente pe document (pentru recompense, statistici): 'exercitii:raspuns' { q, ok, mod, sol (răspunsul corect, text), dat (răspunsul dat, text), val (răspunsul dat, ca în player) } și
  *   'exercitii:final' { right, total, pct, nota, mod }. */
 (function () {
   const TEXTE = {
@@ -117,15 +117,16 @@
     },
     fill(q, holder, c, alege, test, v0) {
       const inp = c.h('input', { class: 'txt', placeholder: c.T.scrie, 'aria-label': c.T.scrie, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+      const ajutor = q.hint || c.indiciu ? c.h('div', { class: 'muted' }, q.hint || c.indiciu) : ''; // append(undefined) ar scrie chiar „undefined”
       if (test) {
         if (v0 != null) inp.value = v0;
         inp.oninput = () => alege(inp.value.trim() ? inp.value : null);
-        holder.append(inp, (q.hint || c.indiciu) && c.h('div', { class: 'muted' }, q.hint || c.indiciu));
+        holder.append(inp, ajutor);
       } else {
         const go = () => { if (inp.value.trim()) alege(inp.value); };
         var btn = c.h('button', { class: 'btn', onclick: go }, c.T.verifica);
         inp.onkeydown = e => { if (e.key === 'Enter') go(); };
-        holder.append(c.h('div', { class: 'row' }, inp, btn), (q.hint || c.indiciu) && c.h('div', { class: 'muted' }, q.hint || c.indiciu));
+        holder.append(c.h('div', { class: 'row' }, inp, btn), ajutor);
       }
       setTimeout(() => inp.focus(), 50);
       return () => { inp.disabled = true; btn.disabled = true; };
@@ -168,7 +169,7 @@
       arata(v);
       dupa && dupa(ok, v);
       c.laRaspuns && c.laRaspuns(q, ok, 'exersare');
-      anunta('raspuns', { q, ok, mod: 'exersare', sol: solutie(q, c.T), dat: textRaspuns(q, v, c.T) });
+      anunta('raspuns', { q, ok, mod: 'exersare', sol: solutie(q, c.T), dat: textRaspuns(q, v, c.T), val: v });
       const sol = solutie(q, c.T);
       fb.className = 'fb ' + (ok ? 'ok' : 'bad');
       fb.replaceChildren(...[ok ? c.T.corect : c.T.gresit + (sol ? c.T.raspuns : ''), !ok && sol ? c.rich(sol) : null, q.why ? c.h('small', {}, c.rich(q.whyM || q.why)) : null].filter(Boolean));
@@ -250,7 +251,7 @@
     function corectare() {
       if (c.pastreaza) uita(c.pastreaza);
       const oks = items.map((q, k) => corect(q, ans[k], c.acelasiRaspuns));
-      items.forEach((q, k) => { c.laRaspuns && c.laRaspuns(q, oks[k], 'test'); anunta('raspuns', { q, ok: oks[k], mod: 'test', sol: solutie(q, c.T), dat: textRaspuns(q, ans[k], c.T) }); });
+      items.forEach((q, k) => { c.laRaspuns && c.laRaspuns(q, oks[k], 'test'); anunta('raspuns', { q, ok: oks[k], mod: 'test', sol: solutie(q, c.T), dat: textRaspuns(q, ans[k], c.T), val: ans[k] }); });
       const right = oks.filter(Boolean).length, n = nota(right, items.length);
       const r = { pct: Math.round(100 * right / items.length), right, total: items.length, nota: n, items, mod: 'test', missed: items.filter((q, k) => !oks[k]) };
       anunta('final', { right, total: r.total, pct: r.pct, nota: n, mod: 'test' });

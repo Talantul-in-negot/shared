@@ -17,6 +17,7 @@
  * Interogare:
  *   Statistici.rezumat(app)  → { n, ok, gresite, pct, azi, sapt, sectiuni: [{ s, n, ok, gresite, pct }], deReluat: [{ q, c, a, s, n }] }
  *   Statistici.aplicatii()   → [{ app, e, n }]  (cele cu răspunsuri)
+ *   Statistici.saptamana()   → ultimele 7 zile din toate aplicațiile; Statistici.textSaptamana(new Date(), { elev, planuri }) → același lucru, ca text pentru părinți
  *   Statistici.serie(app, 'zile'|'sapt'|'luni') → [{ de, n, ok, … }]  răspunsurile adunate pe zile, săptămâni sau luni
  *   Statistici.curenta()     → aplicația pornită cu start(), sau null
  *   Statistici.deschide({ app, reia }) → ecranul de statistici (grafic în timp, bare pe secțiuni, greșeli); reia: true începe direct reluarea greșelilor
@@ -27,11 +28,11 @@
  * din exercitii.v1.js (variantele la grilă, listele la potrivire și grupare).
  *
  * Ce se păstrează (mic, ca să nu umple localStorage, partajat de toate aplicațiile): totaluri, câte un contor pe
- * secțiune, ultimele 400 de zile (câteva cifre pe zi, pentru graficul progresului), cel mult 120 de întrebări greșite (cu răspunsul corect și cel dat). */
+ * secțiune, ultimele 400 de zile (câteva cifre pe zi, pentru graficul progresului), ultimele 8 zile lucrate pe secțiuni (pentru rezumatul săptămânii), cel mult 120 de întrebări greșite (cu răspunsul corect și cel dat). */
 (function (root) {
   'use strict';
 
-  const PREFIX = 'stat:', MAX_GRESELI = 120, MAX_ZILE = 400, CUT = 160;
+  const PREFIX = 'stat:', MAX_GRESELI = 120, MAX_ZILE = 400, ZILE_SECTIUNI = 8, CUT = 160;
   // reluarea greșelilor, spațiat: după o reușită revii peste 1 zi, apoi peste 3 zile; a treia reușită = stăpânită
   const INTERVALE = [1, 3];
   // miezul nopții de peste n zile; cu setDate, nu cu 24 de ore: când se schimbă ora, ziua are 23 sau 25 de ore
@@ -80,7 +81,7 @@
 
   // ---------- stocare ----------
   const depozit = () => { try { return root.localStorage || null; } catch (e) { return null; } };
-  const gol = () => ({ e: '', p: '', n: 0, ok: 0, s: {}, z: {}, g: [] });
+  const gol = () => ({ e: '', p: '', n: 0, ok: 0, s: {}, z: {}, w: {}, g: [] });
   function citeste(app) {
     const ls = depozit(); if (!ls) return gol();
     try {
@@ -92,6 +93,7 @@
       d.n = +o.n > 0 ? +o.n : 0; d.ok = +o.ok > 0 ? +o.ok : 0;
       if (o.s && typeof o.s === 'object' && !Array.isArray(o.s)) for (const k in o.s) { const v = o.s[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.s[k] = [+v[0], +v[1]]; }
       if (o.z && typeof o.z === 'object' && !Array.isArray(o.z)) for (const k in o.z) { const v = o.z[k]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) d.z[k] = [+v[0], +v[1]]; }
+      if (o.w && typeof o.w === 'object' && !Array.isArray(o.w)) for (const k in o.w) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && o.w[k] && typeof o.w[k] === 'object') for (const s in o.w[k]) { const v = o.w[k][s]; if (Array.isArray(v) && v[0] >= 0 && v[1] >= 0) (d.w[k] || (d.w[k] = {}))[s] = [+v[0], +v[1]]; }
       if (Array.isArray(o.g)) d.g = o.g.filter(x => x && typeof x.q === 'string' && typeof x.k === 'string').slice(0, MAX_GRESELI).map(x => { const v = curataVariante(x.v); if (v) x.v = v; else delete x.v; return x; });
       return d;
     } catch (e) { return gol(); } // date stricate: pornim de la zero, fără să stricăm aplicația
@@ -109,6 +111,9 @@
     const a = d.s[s] || (d.s[s] = [0, 0]); a[0]++; if (ok) a[1]++;
     const z = azi(now), zz = d.z[z] || (d.z[z] = [0, 0]); zz[0]++; if (ok) zz[1]++;
     const zile = Object.keys(d.z).sort(); while (zile.length > MAX_ZILE) delete d.z[zile.shift()];
+    // pe secțiuni, doar ultimele zile: pentru „la ce a lucrat săptămâna aceasta”
+    const dw = d.w || (d.w = {}), w = dw[z] || (dw[z] = {}), ws = w[s] || (w[s] = [0, 0]); ws[0]++; if (ok) ws[1]++;
+    const zw = Object.keys(dw).sort(); while (zw.length > ZILE_SECTIUNI) delete dw[zw.shift()];
     const q = taie(ev.q), c = ev.c == null ? null : taie(ev.c), k = ev.k ? String(ev.k).slice(0, 400) : q && taie(ev.q, 240) + ' | ' + (c || '');
     if (k) {
       let i = d.g.findIndex(x => x.k === k);
@@ -168,6 +173,54 @@
     }
     return out.sort((a, b) => b.n - a.n || a.app.localeCompare(b.app));
   }
+  // ---------- săptămâna, pentru părinți ----------
+  /* Ultimele 7 zile, din toate aplicațiile: { de, pana, zile (câte cu răspunsuri), n, ok, inainte (câte în cele 7 zile dinainte), aplicatii: [{ app, e, n, ok, pct,
+     sectiuni: [{ s, n, ok }], greu: [{ s, n, ex: { q, c, a } }], scadente }] }. greu = secțiunile cu greșeli pe care încă nu le-a reluat cu bine. */
+  function saptamana(now = new Date()) {
+    const zi = i => { const x = new Date(now); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - i); return azi(x); }, acum = Array.from({ length: 7 }, (x, i) => zi(i)), vechi = Array.from({ length: 7 }, (x, i) => zi(i + 7));
+    const lucrate = new Set(), out = { de: acum[6], pana: acum[0], zile: 0, n: 0, ok: 0, inainte: 0, aplicatii: [] };
+    for (const a of aplicatii()) {
+      const d = citeste(a.app), r = rezumat(d, now);
+      vechi.forEach(z => { out.inainte += (d.z[z] || [0])[0]; });
+      if (!r.sapt.n) continue;
+      acum.forEach(z => { if (d.z[z] && d.z[z][0]) lucrate.add(z); });
+      const s = {}; acum.forEach(z => { for (const k in d.w[z] || {}) { const v = s[k] || (s[k] = [0, 0]); v[0] += d.w[z][k][0]; v[1] += d.w[z][k][1]; } });
+      const greu = {}; r.greseliSapt.filter(g => !g.m && !g.r).forEach(g => { const x = greu[g.s] || (greu[g.s] = { s: g.s, n: 0, ex: null }); x.n++; if (!x.ex && g.c && g.a && g.q.length <= 110 && g.c.length <= 60 && g.a.length <= 60 && !(g.v && g.v.f)) x.ex = { q: g.q, c: g.c, a: g.a }; });
+      out.n += r.sapt.n; out.ok += r.sapt.ok;
+      out.aplicatii.push({ app: a.app, e: a.e, n: r.sapt.n, ok: r.sapt.ok, pct: proc(r.sapt.ok, r.sapt.n), scadente: r.scadente.length,
+        sectiuni: Object.keys(s).map(k => ({ s: k, n: s[k][0], ok: s[k][1] })).sort((x, y) => y.n - x.n), greu: Object.values(greu).sort((x, y) => y.n - x.n) });
+    }
+    out.zile = lucrate.size; out.aplicatii.sort((x, y) => y.n - x.n);
+    return out;
+  }
+  /* Rezumatul săptămânii ca text simplu, gata de trimis. o: { elev, planuri: [{ app, t: 'AAAA-LL-ZZ', n }] (Antrenor.planuri()) } */
+  function textSaptamana(now = new Date(), o = {}) {
+    const S = saptamana(now), data = (z, f) => { const p = z.split('-'); return new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('ro-RO', f); }, zl = { day: 'numeric', month: 'long' };
+    const curat = s => String(s).replace(/\*\*/g, ''), L = ['Rezumatul săptămânii: ' + data(S.de, zl) + ' – ' + data(S.pana, zl)];
+    if (o.elev) L.push('Elev: ' + o.elev);
+    if (!S.n) L.push('În ultimele 7 zile nu sunt răspunsuri la exerciții pe acest dispozitiv.');
+    else {
+      const dif = S.n - S.inainte;
+      L.push('Zile cu exerciții: ' + S.zile + ' din 7. Răspunsuri: ' + S.n + ', din care corecte ' + proc(S.ok, S.n) + '%.' + (S.inainte ? ' Săptămâna dinainte: ' + S.inainte + (dif > 0 ? ' (acum mai multe)' : dif < 0 ? ' (acum mai puține)' : '') + '.' : ''));
+      S.aplicatii.forEach(a => {
+        L.push('', a.e + ': ' + plural(a.n, 'răspuns', 'răspunsuri') + ', ' + a.pct + '% corecte');
+        if (a.sectiuni.length) L.push('  S-a lucrat la: ' + a.sectiuni.slice(0, 4).map(x => x.s + ' (' + x.ok + ' din ' + x.n + ')').join('; ') + (a.sectiuni.length > 4 ? ' și încă ' + (a.sectiuni.length - 4) : ''));
+        if (a.greu.length) {
+          L.push('  Mai greu: ' + a.greu.slice(0, 3).map(x => x.s + ' (' + plural(x.n, 'greșeală', 'greșeli') + ')').join('; '));
+          const e = (a.greu.find(x => x.ex) || {}).ex; if (e) L.push('  Exemplu: ' + curat(e.q), '    Răspuns dat: ' + curat(e.a) + '. Corect: ' + curat(e.c) + (/[.!?]$/.test(e.c) ? '' : '.'));
+        } else L.push('  Fără greșeli rămase din această săptămână.');
+      });
+    }
+    const pl = (o.planuri || []).map(p => { const a = aplicatii().find(x => x.app === p.app); return '  ' + data(p.t, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (a ? a.e : p.app) + (p.n ? ', ' + p.n : ''); });
+    if (pl.length) L.push('', 'Teste care urmează:', ...pl);
+    const rest = S.aplicatii.reduce((t, a) => t + a.scadente, 0), greu = S.aplicatii.flatMap(a => a.greu.map(x => ({ e: a.e, s: x.s, n: x.n }))).sort((x, y) => y.n - x.n)[0], ajutor = [];
+    if (greu) ajutor.push('  Cereți o explicație cu voce tare despre „' + greu.s + '” (' + greu.e + '): cine poate explica a înțeles.');
+    if (rest) ajutor.push('  ' + (rest === 1 ? 'Are 1 greșeală' : 'Are ' + plural(rest, '', 'greșeli')) + ' de repetat: butonul „Repetă greșelile” din aplicație, câteva minute.');
+    if (S.n && !greu && !rest) ajutor.push('  O vorbă bună ajunge: munca se vede.');
+    if (ajutor.length) L.push('', 'Cum puteți ajuta:', ...ajutor);
+    L.push('', 'Date salvate pe acest dispozitiv, în browser. Un alt telefon sau calculator are cifrele lui.');
+    return L.join('\n');
+  }
   function sterge(app) { try { depozit().removeItem(PREFIX + app); } catch (e) { /* nimic */ } }
 
   // o reluare: „știam” sau „nu știam” pentru o greșeală; nu schimbă cifrele de răspunsuri, doar programul reluărilor
@@ -182,7 +235,7 @@
   // O aplicație nouă care salvează progres își trece cheia în PERMIS, altfel copilul îl pierde la mutarea pe alt telefon.
   // Doar chei cunoscute ale aplicațiilor (progres, puncte, statistici, profiluri); niciodată date de cont sau altceva din browser.
   // Nu cuprinde aplicațiile cu cont sau bază de date proprie (citim-impreuna: contul; germana: baza din browser).
-  const PERMIS = /^(stat:.+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|best|(prof|st|xp|best)_.+|pian\.(progress|scores|edits)\.v1)$/;
+  const PERMIS = /^(stat:.+|plan:[a-z0-9-]+|[a-z0-9]+-xp|mat6-v1|rom6-v1|interviewprep-store|players|cur|friends|best|(prof|st|xp|best)_.+|pian\.(progress|scores|edits)\.v1)$/;
   // Fișierul vine de oriunde (de ex. de la un coleg), iar aplicațiile de pe site împart aceeași stocare, inclusiv contul de la
   // citim-impreuna: fiecare cheie trebuie să aibă forma ei. Starea de la engleza nu conține niciodată marcaje HTML.
   const eObiect = v => !!v && typeof v === 'object' && !Array.isArray(v), eText = v => typeof v === 'string';
@@ -251,7 +304,7 @@
     return v.n < 10 || a.n < 10 ? null : { acum: proc(a.ok, a.n), inainte: proc(v.ok, v.n) };
   }
 
-  const API = { v: 1, serie, vederi, comparatie, variante, reluare, exportaProgres, importaProgres, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
+  const API = { v: 1, saptamana, textSaptamana, serie, vederi, comparatie, variante, reluare, exportaProgres, importaProgres, log, rezumat, aplicatii, sterge, norm, plural, taie, azi, _aplica: aplica, _citeste: citeste };
   if (typeof document === 'undefined') { // în node: doar logica, pentru teste
     API.curenta = () => null; API.raspunde = () => null; API.deschide = () => {}; API.start = () => {}; API.are = () => false;
     if (typeof module !== 'undefined') module.exports = API;
@@ -272,7 +325,7 @@
     document.addEventListener('exercitii:raspuns', e => {
       const d = e.detail || {}, q = d.q || {};
       let s = null; try { s = cfg.sectiune ? cfg.sectiune(q) : (q.sectiune || q.sec || q.cat); } catch (x) { /* secțiunea rămâne „General” */ }
-      let k = null; try { k = cfg.cheie ? cfg.cheie(q) : null; } catch (x) { /* rămâne cheia implicită */ }
+      let k = q.cheieStat || null; try { if (!k && cfg.cheie) k = cfg.cheie(q); } catch (x) { /* rămâne cheia implicită */ }
       log(curent, { e: eticheta, s, ok: d.ok, k, q: text(q.qM || q.q), c: text(d.sol), a: text(d.dat), v: variante(q, text) });
     });
   }

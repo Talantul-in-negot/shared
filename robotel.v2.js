@@ -377,6 +377,7 @@
   const POLITE = '(?: (?:te rog|robotel\\w*|robo|acum))*$';
   const VREAU = '(?:(?:te rog |acum |imi |mai )*(?:vreau|da mi|dai|poti sa mi dai|as vrea|arata mi|fa mi|pune mi|spune mi|zi mi|hai cu)(?: si| mai| te rog| sa fac| sa vad)* )?';
   const DESPRE = '(?: (?:cu|despre|la|din|de|pentru) (.+?))?';
+  const CAND = '(?: (?:maine|poimaine|azi|astazi|luni|marti|miercuri|joi|vineri|sambata|duminica|saptamana viitoare|(?:pe|in) \\d+(?: \\w+)?))?';
   const INTENTII = [
     ['pericol', /\b(vreau|as vrea|imi vine) sa mor\b(?! de)|\bsa ma omor\b|\bsinucid|\bimi fac (singura? )?rau\b|\bma (bate|bat|loveste|lovesc|ameninta) (cineva|un|o|colegi\w*|parinti\w*|tata|mama|acasa|la scoala)\b|\b(rad|rade|isi bat joc) de mine\b/],
     ['trist', /^(?!.*\b(verb\w*|predicat\w*|adjectiv\w*|subiect\w*|propoziti\w*|cuvant\w*|mod|timp|tradu\w*|analiz\w*|conjug\w*|se scrie|se spune)\b).*(\b(sunt|ma simt) (foarte |asa de |asa |prea |cam |tare )?(trist|suparat|deprimat|disperat|speriat|descurajat|singur|prost|proast)a?\b|\bam luat (o )?(nota )?(foarte )?(mica|proasta|rea|slaba)\b|^am luat (un |nota )?[1-4]( la \w+)?$|\bnu sunt bun(a)? de nimic\b|\bimi vine sa plang\b)/],
@@ -387,7 +388,13 @@
     ['ajutor', new RegExp('^(ajutor|help|ajuta ma|ma (poti ajuta|ajuti)|am nevoie de ajutor|vreau ajutor)' + POLITE)],
     // continuarea discuției: „dă-mi un exercițiu (despre verb)”, „încă un exemplu”, „explică mai simplu”; ultimul grup = despre ce
     ['exercitiu', new RegExp('^' + VREAU + '(?:inca |alt |alta |un |o |niste |cateva |mai multe )*(?:exercitii|exercitiu|probleme|problema)' + DESPRE + POLITE)],
-    ['exercitiu', new RegExp('^(?:(?:vreau|hai|as vrea) )?(?:sa )?(?:exersez|exersam|ma antrenez|intreaba ma|testeaza ma|verifica ma)(?: ceva)?' + DESPRE + POLITE)],
+    ['exercitiu', new RegExp('^(?:(?:vreau|hai|as vrea) )?(?:sa )?(?:exersez|exersam|ma antrenez)(?: ceva)?' + DESPRE + POLITE)],
+    // „întreabă-mă tu”, „ascultă-mă la verb”: robotelul pune întrebări în fereastra lui (antrenor.v1.js); fără antrenor, ca „vreau să exersez”
+    ['intreaba', new RegExp('^(?:mai |hai |te rog )*(?:(?:intreaba|testeaza|verifica|asculta|examineaza) ma(?: tu| si| ceva| iar)*|(?:pune mi|da mi|vreau|inca|alte)(?: inca| alte)?(?: \\d+| cinci| zece| cateva| niste| o)? intrebar(?:i|e)|continua intrebarile)' + DESPRE + POLITE)],
+    ['greseala', /^(dar |si |explica mi |arata mi |nu inteleg |spune mi )?((de ce|unde|cu ce|ce|cum) (e|este|am|era|a fost) (asta |aici |raspunsul (meu )?)?gresit[ao]?( (eu|aici|asta|la (asta|aceasta|intrebarea asta|exercitiul asta)))*|de ce nu (e|este|era) (asta |raspunsul (meu )?)?(bine|bun|corect)( (asta|aici|raspunsul( meu)?|cum am scris|ce am scris))*|(care (e|este) |ce )?greseala (mea|asta|am facut))( robotel\w*)?$/],
+    // „am test vineri la fracții”, „fă-mi un plan pentru test”, „planul meu” (antrenor.v1.js)
+    ['plan', new RegExp('^(?!.*\\b(?:ce (?:e|este|inseamna)|cum (?:e|este|fac|incep|dau)|unde|cate|cat)\\b)(?!.*\\b(?:nota|terminat|picat) )(?:.*\\b(?:am|avem|voi avea|vom avea|o sa (?:am|avem)|urmeaza|vine)' + CAND + '(?: un| o| si| iar| mare| importanta?)*' + CAND + ' (?:test|testul|lucrare|lucrarea|evaluare|evaluarea|teza|extemporal|examen|verificare)\\b|(?=.*\\b' + CAND.slice(4, -2) + ')(?:.*\\b)?(?:dau|dam|dam un) (?:un |o )?(?:test|lucrare|teza|extemporal|examen)\\b)')],
+    ['plan', /^(arata |vezi |care (e |este )|fa |vreau |sterge |anuleaza |opreste )?(mi )?(un )?planul?( meu| de (invatare|invatat|studiu)| pentru (un |o )?(test\w*|lucrare|teza))?$|^(fa mi|vreau|ajuta ma|cum)\b.*\b(plan|invat|pregatesc|pregatire)\b.*\b(pentru|la) (un |o )?(test\w*|lucrare\w*|teza|evaluare\w*|extemporal\w*)\b|^(nu mai am (test|lucrare|teza)|renunt la plan|cand (am|e|este|dau) test(ul)?)$/],
     ['exemplu', new RegExp('^' + VREAU + '(?:inca |alt |un |niste |cateva |mai multe |de )*(?:exemple|exemplu)' + DESPRE + POLITE)],
     ['simplu', new RegExp('^(?:poti sa )?(?:imi )?explic[ai]?(?: mi)? mai (?:simplu|clar|usor|pe scurt) (?:ce (?:e|este|inseamna) )?(?!te rog|robo)(.+?)' + POLITE)],
     ['indiciu', new RegExp('^(vreau |da mi |imi dai |as vrea )?(si )?(un |inca un |alt |mai vreau un )?(indiciu|indicii|pont|hint)( la (intrebarea )?(asta|aceasta))?' + POLITE)],
@@ -479,8 +486,10 @@
     let x = null; for (const y of ARATATE) if (y.q === d.q) x = y;
     if (!x) x = { q: d.q, mod: d.mod, nod: null };
     x.gata = true; x.ok = !!d.ok; x.la = ++CEAS;
+    x.dat = d.dat; x.val = d.val; // ce a răspuns elevul (text și valoare), pentru „Unde am greșit?”
     if (laRaspunsNou && d.mod !== 'test') laRaspunsNou(x);
   }
+  const ultimaGresita = () => ARATATE.filter(x => x.gata && x.ok === false).sort((a, b) => b.la - a.la)[0] || null;
   // { test: true } = se dă un test cu notă; altfel întrebarea deschisă (nerăspunsă, dacă există) sau null
   function curenta() {
     const v = ARATATE.filter(x => x.nod && vazut(x.nod));
@@ -515,7 +524,7 @@
   .rb-oferta .da{background:#2f6fd6;color:#fff}
   @media print{.rb-oferta{display:none}}`;
 
-  const R = { v: 2, intentie, altaMaterie, ascunde, raspunsuriBune, peScurt, alegeSet, faraRaspuns, intrebare: intrebareNoua, raspuns: raspunsNou, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, sarbatoreste() {}, titlu() {}, ask() {}, say() {}, react() {} };
+  const R = { v: 2, intentie, altaMaterie, ascunde, raspunsuriBune, peScurt, alegeSet, materii: MATERII, faraRaspuns, intrebare: intrebareNoua, raspuns: raspunsNou, h, norm, stem, cut, cauta, variante, apropiate, vezisi, sin: [], stop: STOP, svg: ROBOT, open() {}, close() {}, toggle() {}, sarbatoreste() {}, titlu() {}, ask() {}, say() {}, react() {} };
   let started = false;
 
   R.init = function (cfg) {
@@ -713,9 +722,9 @@
     function regula(q) { let r = null; try { r = cfg.indiciu ? cfg.indiciu(q) : null; } catch (e) { /* fără regulă */ } return r || (q.indiciu ? { text: q.indiciu } : null); }
     function cardRegula(loc, titlu, text) { return cardul(h('p', { class: 'helper-kind' }, loc || 'Regula'), titlu ? h('b', {}, deseneaza(titlu)) : null, h('p', {}, deseneaza(text))); }
     function explicatie(x) {
-      const q = x.q, r = regula(q), out = [];
+      const q = x.q, r = regula(q), out = antrenor ? antrenor.greseala(x) : []; // întâi locul greșelii, apoi de ce
       if (q.why) out.push(cardul(h('p', { class: 'helper-kind' }, 'Explicația'), h('p', {}, deseneaza(q.whyM || q.why))));
-      if (r) out.push(cardRegula(r.loc, r.titlu, r.text));
+      if (r && r.text !== q.why) out.push(cardRegula(r.loc, r.titlu, r.text));
       return out;
     }
     function indiciu(x) {
@@ -742,7 +751,7 @@
     /* Continuarea discuției. Noțiunea (tema) vine cu răspunsul aplicației: { nume, text, exemple: […], vazute: câte s-au arătat deja,
        exercitiu: { buton, mergi } }. Aplicațiile cu seturi de exerciții dau cfg.exersari; de acolo vin exercițiul și exemplele rezolvate. */
     const cuTeme = !!(cfg.exersari || cfg.teme);
-    let TEMA = null;
+    let TEMA = null, antrenor = null;
     function pregateste(t) {
       if (!t || !cuTeme) return null;
       t = Object.assign({ exemple: [], vazute: 0, rezolvate: [] }, t); t.la = ++CEAS;
@@ -776,10 +785,24 @@
       return cardul(h('p', { class: 'helper-kind' }, 'Exemplu rezolvat · ' + t.nume), h('p', {}, deseneaza(q.q)), h('p', {}, h('b', {}, 'Răspuns: '), deseneaza(raspunsuriBune(q)[0])), q.why ? h('p', {}, deseneaza(q.whyM || q.why)) : null);
     }
     // „… despre verb”: noțiunea o găsește aplicația, ca la o întrebare obișnuită; fără „despre”, e ultima noțiune
+    function despreCe(ce, q) { // cuvintele elevului de după „despre”; null = „despre asta” sau nimic
+      const n = norm(q), x = INTENTII.find(i => (i[0] === ce || (ce === 'exercitiu' && i[0] === 'intreaba')) && i[1].test(n)), m = x && x[1].exec(n), despre = m && m[1];
+      if (!despre || /^(asta|aceasta|acesta|acestea|el|ea|ei|ele|acelasi lucru)$/.test(despre)) return null;
+      return q.trim().replace(/[?!.]+$/, '').replace(/( te rog| acum)+$/i, '').split(/\s+/).slice(-despre.split(' ').length).join(' ');
+    }
+    // o noțiune găsită în lecții exact cu numele acesta: { nume, text } sau null (antrenorul pune două noțiuni încurcate una lângă alta)
+    function definitie(ce) {
+      let r = null; try { r = (cfg.raspunde || raspunsImplicit)(ce, R); } catch (e) { /* aplicația nu știe */ }
+      const t = r && r.gasit === true && r.tema, rad = s => norm(s).split(' ').filter(w => w.length > 1).map(w => stem(w).replace(/[aeiu]+$/, ''));
+      if (!t || !t.text) return null;
+      const a = rad(ce), b = rad(t.nume), text = peScurt(t.text) || (t.text.length <= 320 ? t.text : null);
+      return text && a.length && a.every(x => b.includes(x)) && b.length <= a.length + 1 ? { nume: t.nume, text } : null;
+    }
+    const stie = ce => { try { return (cfg.raspunde || raspunsImplicit)(ce, R).gasit === true; } catch (e) { return false; } };
     function temaCeruta(ce, q) {
-      const n = norm(q), x = INTENTII.find(i => i[0] === ce && i[1].test(n)), m = x && x[1].exec(n), despre = m && m[1];
-      if (!despre || /^(asta|aceasta|acesta|acestea|el|ea|ei|ele|acelasi lucru)$/.test(despre)) return { tema: TEMA };
-      const cuv = q.trim().replace(/[?!.]+$/, '').replace(/( te rog| acum)+$/i, '').split(/\s+/).slice(-despre.split(' ').length).join(' ');
+      const cuv = despreCe(ce, q);
+      if (cuv == null) return { tema: TEMA };
+      const despre = norm(cuv);
       // „exerciții cu unghiuri” și un set numit „Unghiuri”: chiar acela, nu o noțiune mai îngustă
       const direct = cfg.exersari && ce !== 'simplu' ? pregateste({ nume: cuv.charAt(0).toUpperCase() + cuv.slice(1) }) : null;
       if (direct && direct.numele && (ce === 'exercitiu' || direct.rezolvate.length)) return { tema: direct, cerut: true };
@@ -792,7 +815,7 @@
     }
     function continua(ce, q) { // null = nu e o continuare: răspunde aplicația
       if (!cuTeme) return null;
-      const { tema: t, cerut: explicit } = temaCeruta(ce, q), da = (...n) => ({ noduri: n.filter(Boolean), gasit: true });
+      const { tema: t, cerut: explicit } = temaCeruta(ce, q || ''), da = (...n) => ({ noduri: n.filter(Boolean), gasit: true });
       if (!t) {
         if (explicit) return null;
         const p = ce === 'exercitiu' && !(curenta() || {}).test ? pasii() : [];
@@ -801,7 +824,7 @@
       TEMA = t; t.la = ++CEAS;
       if (ce === 'exercitiu') {
         if ((curenta() || {}).test) return da(cardul(h('p', {}, 'Ești în mijlocul unui test. Termină-l întâi, apoi exersăm ' + ghilimele(t) + '.')));
-        if (t.exercitiu) return da(cardul(h('p', {}, 'Hai să exersăm: ' + ghilimele(t) + '. Dacă te blochezi, cere-mi un indiciu.'), actiune(t.exercitiu.buton || '✏️ Începe exercițiile', t.exercitiu.mergi)), maiDeparte(t, ce));
+        if (t.exercitiu) return da(cardul(h('p', {}, 'Hai să exersăm: ' + ghilimele(t) + '.' + (poateIndicii() ? ' Dacă te blochezi, cere-mi un indiciu.' : '')), actiune(t.exercitiu.buton || '✏️ Începe exercițiile', t.exercitiu.mergi)), maiDeparte(t, ce));
         return da(cardul(h('p', {}, 'Nu am exerciții chiar despre ' + ghilimele(t) + '.')), pasii()[0] ? cardPas(pasii()[0]) : null, maiDeparte(t, ce));
       }
       const scurt = ce === 'simplu' ? peScurt(t.text) : null;
@@ -816,6 +839,7 @@
     function pasii() {
       const s = stat(), app = appStat(); let p = [];
       try { p = (cfg.pasi ? cfg.pasi() : []).filter(Boolean); } catch (e) { /* aplicația nu are ce propune */ }
+      if (antrenor) p = p.concat(antrenor.pasi());
       if (app && s.rezumat) {
         const r = s.rezumat(app), k = r.scadente.length;
         if (k) p.push({ rang: 2, text: 'Ai ' + s.plural(k, 'greșeală de repetat', 'greșeli de repetat') + ' azi. Durează puțin și te ajută să nu uiți.', buton: '🔁 Repetă greșelile', mergi: () => s.deschide({ app, reia: true }) });
@@ -840,6 +864,8 @@
     const LISTA_POT = () => [
       cfg.pot || 'îți explic o noțiune și te duc la locul ei din aplicație',
       poateIndicii() ? 'îți dau un indiciu când te blochezi la un exercițiu' : null,
+      antrenor && antrenor.sugestii().length ? 'îți pun întrebări și îți arăt unde ai greșit' : null,
+      antrenor && antrenor.sugestii().length ? 'îți fac un plan pe zile când ai test: scrie „am test vineri la” și lecția' : null,
       appStat() || cfg.pasi ? 'îți spun ce ar fi bine să repeți' : null,
     ].filter(Boolean);
     const sunt = 'Sunt un program, nu o persoană, și nu îți fac tema în locul tău.';
@@ -864,6 +890,15 @@
             cardul(h('p', {}, 'Scrie un singur termen sau alege:'), x && !x.test && !x.gata ? intreaba('Dă-mi un indiciu') : null, acumBtn, ...incearca(6)));
         }
         case 'exercitiu': case 'exemplu': case 'simplu': return continua(ce, q);
+        case 'intreaba': return (antrenor && antrenor.raspunde(ce, q, despreCe(ce, q) || (/ (asta|aceasta)$/.test(norm(q)) && TEMA ? TEMA.nume : null))) || continua('exercitiu', q);
+        case 'plan': return antrenor ? antrenor.raspunde(ce, q) : null;
+        case 'greseala': {
+          if ((curenta() || {}).test) return laIntrebare();
+          const x = ultimaGresita(), e = x ? explicatie(x) : [], s = stat();
+          if (e.length) return da(cardul(h('p', { class: 'helper-kind' }, 'Întrebarea'), h('p', {}, deseneaza(x.q.qM || x.q.q))), ...e);
+          if (s && s.raspunde && s.raspunde(q, R)) return null; // „ce am greșit?”: lista greșelilor, din statistici
+          return antrenor ? antrenor.raspunde(ce, q) : null;
+        }
         case 'indiciu': return laIntrebare() || da(cardul(h('p', {}, poateIndicii() ? 'Nu văd nicio întrebare deschisă. Începe un exercițiu, apoi cere-mi un indiciu: îți arăt regula de care ai nevoie.' : 'Aici nu văd exercițiul la care lucrezi. Scrie-mi cuvântul la care te-ai blocat și îl caut.')));
         case 'raspuns': { const r = laIntrebare(); if (r && r.gasit && !curenta().gata) r.noduri.unshift(cardul(h('p', {}, 'Răspunsul îl găsești tu, dar te ajut să ajungi la el.'))); return r; }
         case 'neinteles': {
@@ -885,9 +920,20 @@
     }
     R.pasii = pasii;
 
-    // după două greșeli la rând, în exersare: o propunere mică lângă robot, ușor de închis; după „Nu acum” tace 10 răspunsuri
+    // o propunere mică lângă robot, ușor de închis
     let laRand = 0, tace = 0, oferta = null;
     const inchideOferta = () => { if (oferta) { oferta.remove(); oferta = null; } };
+    function propune(text, accepta, da, nu) {
+      inchideOferta();
+      oferta = h('div', { class: 'rb-oferta', role: 'status' }, h('p', {}, text),
+        h('button', { type: 'button', class: 'da', onclick: () => { inchideOferta(); open(); da(); } }, accepta),
+        h('button', { type: 'button', onclick: () => { inchideOferta(); if (nu) nu(); } }, 'Nu acum'));
+      document.body.append(oferta);
+      // deasupra robotului, pe partea lui
+      const r = mascot.getBoundingClientRect(), st = r.left + r.width / 2 < innerWidth / 2;
+      if (r.height) { oferta.style.bottom = Math.max(8, innerHeight - r.top + 8) + 'px'; oferta.style[st ? 'left' : 'right'] = Math.max(8, st ? r.left : innerWidth - r.right) + 'px'; } else { oferta.style.bottom = '90px'; oferta.style.right = '12px'; }
+    }
+    // după două greșeli la rând, în exersare; după „Nu acum” tace 10 răspunsuri
     laRaspunsNou = x => {
       inchideOferta();
       if (tace > 0) tace--;
@@ -895,14 +941,15 @@
       if (laRand < 2 || tace > 0 || !pop.hidden || cfg.oferta === false) return;
       const ajuta = explicatie(x); if (!ajuta.length) return;
       laRand = 0;
-      oferta = h('div', { class: 'rb-oferta', role: 'status' }, h('p', {}, 'Se întâmplă să nu iasă din prima. Ne uităm împreună la regulă?'),
-        h('button', { type: 'button', class: 'da', onclick: () => { inchideOferta(); open(); say(null, ajuta); } }, 'Da, arată-mi'),
-        h('button', { type: 'button', onclick: () => { inchideOferta(); tace = 10; } }, 'Nu acum'));
-      document.body.append(oferta);
-      // deasupra robotului, pe partea lui
-      const r = mascot.getBoundingClientRect(), st = r.left + r.width / 2 < innerWidth / 2;
-      if (r.height) { oferta.style.bottom = Math.max(8, innerHeight - r.top + 8) + 'px'; oferta.style[st ? 'left' : 'right'] = Math.max(8, st ? r.left : innerWidth - r.right) + 'px'; } else { oferta.style.bottom = '90px'; oferta.style.right = '12px'; }
+      propune('Se întâmplă să nu iasă din prima. Ne uităm împreună unde e greșeala?', 'Da, arată-mi', () => say(null, ajuta), () => { tace = 10; });
     };
+
+    // întrebările puse de robotel, locul greșelii și planul pentru test: shared/antrenor.v1.js, dacă aplicația îl încarcă
+    antrenor = window.Antrenor ? window.Antrenor.leaga(R, { h, cfg, cardul, actiune, intreaba, deseneaza, curenta, indiciu, definitie, stie, cardMaterie, stat, appStat, locul, open, react, say, ask }) : null;
+    if (antrenor) setTimeout(() => {
+      if (!pop.hidden || oferta || (curenta() || {}).test) return;
+      const a = antrenor.amintire(); if (a) propune(a.text, a.buton, () => ask('Planul meu'));
+    }, 1500);
 
     // ---------- întrebări ----------
     const bubble = cfg.intrebare || (q => h('div', { class: 'helper-q' }, q));
@@ -915,9 +962,11 @@
       q = String(q).trim(); if (!q) return;
       // statisticile (shared/statistici.v1.js), dacă aplicația le încarcă: „Cum mă descurc?”, „Ce greșeli am făcut?”
       const st = typeof window !== 'undefined' && window.Statistici && window.Statistici.raspunde ? window.Statistici.raspunde(q, R) : null;
-      const ce = intentie(q), aplicatia = () => st || (cfg.raspunde || raspunsImplicit)(q, R);
+      const ce = intentie(q) || (antrenor && antrenor.asteapta(q)), aplicatia = () => st || (cfg.raspunde || raspunsImplicit)(q, R);
       // întâi întrebările de fiecare zi, apoi aplicația; aplicatiaIntai (germana: „bună ziua” e și un cuvânt de tradus) le schimbă ordinea
-      let r = ce && (!cfg.aplicatiaIntai || ce === 'pericol' || ce === 'trist') ? zilnic(ce, q) : null;
+      // („încă un exemplu” după un cuvânt ține tot de discuție; „exemplu” singur poate fi cuvântul de tradus)
+      const continuare = cuTeme && !!TEMA && /^(exemplu|exercitiu|simplu|intreaba)$/.test(ce) && /\s/.test(q);
+      let r = ce && (!cfg.aplicatiaIntai || ce === 'pericol' || ce === 'trist' || continuare) ? zilnic(ce, q) : null;
       let alta = r ? null : cerut(q, locul());
       if (!r && alta && !cfg.aplicatiaIntai) r = { noduri: [cardMaterie(alta)], gasit: true };
       if (!r) {
@@ -934,6 +983,7 @@
         }
       }
       if (input) input.value = q;
+      if (antrenor && antrenor.inJoc() && ce !== 'intreaba') r = Object.assign({}, r, { noduri: (r.noduri || []).concat(intreaba('Continuă întrebările')) });
       say(q, r.noduri || []);
       if (typeof r.gasit === 'boolean') react(r.gasit ? 'happy' : 'worry'); // reacția robotului, la fel în toate aplicațiile
       else if (r.gasit === null) react('ok'); // răspuns nesigur: nu rămâne bucuros de la întrebarea dinainte
@@ -942,7 +992,9 @@
     function drawChips() {
       if (!chips) return;
       const list = sugestiile(), x = curenta();
+      if (antrenor) list.push(...antrenor.sugestii());
       if (x && !x.test && !x.gata) list.unshift('Dă-mi un indiciu');
+      if (x && x.gata && x.ok === false) list.unshift('Unde am greșit?');
       if (pasii().length) list.push('Ce fac acum?');
       // cu statisticile încărcate (shared/statistici.v1.js), o sugestie fixă în toate aplicațiile
       if (typeof window !== 'undefined' && window.Statistici && window.Statistici.raspunde) list.push('Cum mă descurc?', 'Deschide statisticile');

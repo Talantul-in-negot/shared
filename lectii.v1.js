@@ -16,7 +16,7 @@
     important: '★ Repere · ', dinExercitii: ' · din exercițiile manualului, nu din Repere', dinExercitiiScurt: ' · din exerciții',
     suport: 'Text-suport: ', indiciu: '', subsolFisa: '',
   };
-  window.Lectii = { v: 1, start, pasi: () => [], exerseaza: () => null, regula: () => null, tema: () => null }; // ultimele patru, pentru robotel; start() le umple
+  window.Lectii = { v: 1, start, pasi: () => [], exerseaza: () => null, regula: () => null, tema: () => null, seturi: () => [], optiuni: () => ({}) }; // pasi … optiuni sunt pentru robotel; start() le umple
   function start(cfg) {
   const T = Object.assign({}, TEXTE, cfg.texte || {});
   const D = window.DATA || { units: [] };
@@ -635,6 +635,13 @@
     const l = allLessons().find(y => (y.quiz || []).length && (window.Statistici ? Statistici.taie(sectiune(y), 60) : sectiune(y)) === nume);
     return l ? du('#/l/' + l.id + '/quiz') : null;
   };
+  // lecțiile cu exerciții, pentru „Întreabă-mă tu” și planul de test (shared/antrenor.v1.js)
+  Lectii.seturi = () => D.units.flatMap(u => u.lessons.filter(l => (l.quiz || []).length).map(l => ({
+    nume: l.title, cap: T.unit + ' ' + u.unit.number + ' · ' + u.unit.title, lectie: du('#/l/' + l.id + '/theory'), mergi: du('#/l/' + l.id + '/quiz'),
+    vazut: !!(S.studied[l.id] || S.best[l.id] != null || l.quiz.some((q, i) => S.ok[l.id + '#' + i] || S.wrong[l.id + '#' + i])),
+    intrebari: () => l.quiz.map((q, i) => Object.assign({ key: l.id + '#' + i, lessonId: l.id, sec: sectiune(l) }, q)),
+    reguli: () => (l.theory || []).slice().sort((a, b) => !!b.important - !!a.important).slice(0, 3).map(t => ({ titlu: t.termM || t.term, text: t.textM || t.text })) })));
+  Lectii.optiuni = () => optEx({});
   // noțiunea de care ține o întrebare
   Lectii.regula = q => {
     const l = findLesson(q.lessonId), t = l && (l.theory || [])[(q.n || [])[0]];
