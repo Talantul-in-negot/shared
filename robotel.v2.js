@@ -1055,7 +1055,7 @@
       var tip = new T.Mesh(new T.SphereGeometry(0.13, 32, 24), tipMat); tip.position.y = 1.34; head.add(tip);
       // little arms
       var arms = [-1, 1].map(function (s) { var a = new T.Mesh(new T.SphereGeometry(1, 32, 24), std(0x2f6fb8, 0.35, 0.1)); a.scale.set(0.16, 0.24, 0.16); a.position.set(s * 1.0, -0.62, 0.15); g.add(a); return a; });
-      var self = { el: ren.domElement, mood: 'ok', hopAt: -9, look: 0, lookY: 0, waveAt: -9, partyAt: -9 };
+      var self = { el: ren.domElement, mood: 'ok', hopAt: -9, look: 0, lookY: 0, vreaX: 0, vreaY: 0, waveAt: -9, partyAt: -9 };
       self.party = function (t) { self.partyAt = t; self.hopAt = t; };
       self.wave = function (t) { self.waveAt = t; self.hopAt = t; };
       self.setMood = function (m) {
@@ -1067,6 +1067,9 @@
       self.hop = function (t) { self.hopAt = t; };
       var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
       self.tick = function (t) {
+        // privirea ajunge lin la țintă (cam 0,3 s), la fel de repede pe orice ecran; altfel capul sare la fiecare mișcare a mouse-ului
+        var pas = 1 - Math.exp(-10 * Math.min(0.1, Math.max(0, t - (self.lastT || 0))));
+        self.look += (self.vreaX - self.look) * pas; self.lookY += (self.vreaY - self.lookY) * pas;
         self.lastT = t;
         var a = still ? 0 : 1, dt = t - self.hopAt, hop = dt < 0.6 ? Math.sin(dt / 0.6 * Math.PI) * 0.35 : 0;
         var cheer = self.mood === 'happy' && dt < 2.2 ? dt / 2.2 * Math.PI * 2 : 0;
@@ -1089,7 +1092,7 @@
     const T0 = performance.now(), clock = () => (performance.now() - T0) / 1000;
     const visible = el => el.isConnected && el.offsetWidth > 0;
     let mx = innerWidth / 2, my = innerHeight / 2, lockT = 0;
-    const aim = (x, px, py) => { const r = x.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; x.look = Math.max(-1, Math.min(1, (px - cx) / 350)); x.lookY = Math.max(-1, Math.min(1, (py - cy) / 300)); };
+    const aim = (x, px, py) => { const r = x.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; x.vreaX = Math.max(-1, Math.min(1, (px - cx) / 350)); x.vreaY = Math.max(-1, Math.min(1, (py - cy) / 300)); };
     // robotul se uită ~2,8 s la un element (de ex. la o întrebare nouă), apoi revine la mouse sau deget
     function lookAt(el) {
       if (!el || !BOTS.length) return;
