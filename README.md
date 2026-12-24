@@ -333,6 +333,16 @@ Teste: `node --test tests/recompense.test.js`.
 
 Pornește service workerul site-ului, `sw.js` din depozitul `Talantul-in-negot.github.io`. O aplicație deschisă o dată merge apoi și fără internet. Cu internet, răspunsul vine mereu din rețea. O aplicație nouă intră și în lista `APLICATII` din `sw.js`. `germana`, `citim-impreuna` și `aplicatie-talant` au service workerul lor și nu îl folosesc pe acesta.
 
+## Numerele de versiune: `scripts/versiuni.mjs`
+
+După o schimbare într-un fișier comun, `?v=` trebuie crescut în aplicații. Cu toate depozitele alături:
+
+- `node scripts/versiuni.mjs` arată versiunile și ce diferă de la o aplicație la alta;
+- `node scripts/versiuni.mjs --modificate` crește versiunea fișierelor comune schimbate față de ce e publicat (se rulează înainte de commit-ul din `shared`);
+- `node scripts/versiuni.mjs robotel fun.css` crește fișierele numite.
+
+Scriptul nu face commit și nu publică. `citim-impreuna` e lăsată deoparte: versiunile ei se schimbă odată cu `sw.js` al ei.
+
 ## Teste
 
 - `npm install` (o dată, aduce jsdom) apoi `npm test` (adică `node --test`, care găsește și testele `.js`, și pe cele `.mjs`).
