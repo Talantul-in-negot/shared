@@ -625,6 +625,8 @@
       .replace(/\{svg\}/g, () => svgUnic(cfg.svg)).replace(/\{(titlu|subtitlu|placeholder|nota)\}/g, (m, k) => esc(cfg[k]));
     const pop = tpl.content.firstElementChild;
     pop.hidden = true;
+    // ferestrele proprii (cfg.panou) au nota scrisă în ele („nu e inteligență artificială”): cu AI-ul pornit nu mai e adevărată
+    if (adresaAI()) pop.querySelectorAll('.helper-note, .hnote, .anote').forEach(n => { n.textContent = cfg.nota; n.removeAttribute('title'); });
     const part = n => pop.querySelector(`[data-rb="${n}"]`);
     const face = part('fata'), chips = part('sugestii'), form = part('form'), input = part('intrebare'), out = part('raspuns'), xbtn = part('inchide');
     document.body.append(pop);
@@ -1132,7 +1134,7 @@
       let t = '';
       const umbla = n => {
         if (n.nodeType === 3) { t += n.textContent; return; }
-        if (n.nodeType !== 1 || n.hidden || /^(select|input|svg|style|script|a|pre)$/i.test(n.tagName) || (n.tagName === 'BUTTON' && !n.classList.contains('opt'))) return;
+        if (n.nodeType !== 1 || n.hidden || n.classList.contains('rb-parinti') || /^(select|input|svg|style|script|a|pre)$/i.test(n.tagName) || (n.tagName === 'BUTTON' && !n.classList.contains('opt'))) return;
         n.childNodes.forEach(umbla);
         if (/^(p|li|div|h[1-6]|tr|td|br|button)$/i.test(n.tagName)) t += '\n';
       };
@@ -1161,10 +1163,12 @@
     const poateAI = q => adresaAI() && q.length >= 8 && q.length <= 300 && /\s/.test(q) && !/@|\d[\d .-]{6,}\d/.test(q) && !FARA_AI.test(norm(q)) && !((x => x && !x.gata)(curenta()));
     const curat = t => String(t).replace(/[ţşŢŞ]/g, c => ({ ţ: 'ț', ş: 'ș', Ţ: 'Ț', Ş: 'Ș' }[c])).replace(/\\[()[\]]|\*\*|__|`|^#+\s*/gm, '').replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2').replace(/\\(?:cdot|times)/g, '·').replace(/\\[a-z]+/gi, '').trim();
     function cardAI(q) {
+      // se deschide pe loc: întrebarea și răspunsul rămân pe ecran
+      const parinti = h('details', { class: 'rb-parinti' }, h('summary', { style: 'cursor:pointer;font-weight:600;padding:.4em 0' }, 'Pentru părinți'), listaAI());
       const jos = h('p', { class: 'helper-kind' }, 'Întrebarea pleacă de pe dispozitiv la un serviciu de inteligență artificială. Nu scrie nume sau alte date despre tine.');
       const b = h('button', { type: 'button', class: 'btn sec rb-act rb-ai', onclick: async () => {
         const azi = aiAzi();
-        const spune = (...t) => card.replaceChildren(...t.map(x => typeof x === 'string' ? h('p', {}, x) : x));
+        const spune = (...t) => card.replaceChildren(...t.map(x => typeof x === 'string' ? h('p', {}, x) : x), parinti);
         if (azi.n >= 20) return spune('Ai întrebat de 20 de ori azi. Mâine poți întreba din nou.');
         b.disabled = true; b.textContent = 'Mă gândesc…';
         try {
@@ -1175,19 +1179,20 @@
           spune(h('p', { class: 'helper-kind' }, 'Răspuns de la AI · poate greși'), h('p', { style: 'white-space:pre-wrap' }, curat(j.text)), h('p', { class: 'helper-kind' }, 'Dacă e ceva important, verifică în manual sau întreabă un adult.'));
         } catch (e) { spune('Nu pot ajunge la AI. Verifică internetul și încearcă din nou.'); }
       } }, '✨ Întreabă AI-ul');
-      const card = cardul(b, jos, intreaba('Pentru părinți'));
+      const card = cardul(b, jos, parinti);
       return card;
     }
 
     // ce trebuie să știe un adult: cerut de politica Cloudflare pentru AI (să se spună că răspunde un AI și cu ce reguli)
-    const despreAI = () => cardul(h('p', { class: 'helper-kind' }, 'Pentru părinți: „Întreabă AI-ul”'), h('ul', { style: 'margin:.2em 0 .2em 1.1em;padding:0;font-size:.9rem' }, [
+    const listaAI = () => h('ul', { style: 'margin:.2em 0 .2em 1.1em;padding:0;font-size:.9rem' }, [
       'Când aplicația nu știe răspunsul, copilul poate apăsa „Întreabă AI-ul”. Răspunde un program de inteligență artificială (gpt-oss).',
       'Se trimite doar textul întrebării, la serviciul Cloudflare. Adresa de internet e folosită numai ca să limiteze numărul de întrebări.',
       'Nu cerem nume, cont sau e-mail și nu salvăm întrebările.',
       'Răspunsurile pot fi greșite: ce e important se verifică în manual sau cu un adult.',
       'Reguli: doar întrebări de învățat și de cultură generală; fără nume, adrese, telefoane sau alte date personale.',
       'Cel mult 20 de întrebări pe zi pe un dispozitiv. Nimic nu pleacă dacă butonul nu e apăsat.',
-    ].map(t => h('li', {}, t))));
+    ].map(t => h('li', {}, t)));
+    const despreAI = () => cardul(h('p', { class: 'helper-kind' }, 'Pentru părinți: „Întreabă AI-ul”'), listaAI());
 
     // ---------- întrebări ----------
     const bubble = cfg.intrebare || (q => h('div', { class: 'helper-q' }, q));

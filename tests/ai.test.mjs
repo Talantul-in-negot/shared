@@ -32,10 +32,24 @@ test('nota de jos și „Cine ești?” spun adevărul despre AI', () => {
   assert.match(fara, /Nu e inteligență/); assert.doesNotMatch(fara, /Întreabă AI-ul/);
 });
 
+test('ferestrele proprii ale aplicațiilor nu mai spun „nu e inteligență artificială” cu AI-ul pornit', () => {
+  for (const cls of ['helper-note', 'hnote', 'anote']) {
+    const panou = `<div><div data-rb="raspuns"></div><p class="${cls}" title="Nu e AI">Nu e inteligență artificială.</p></div>`;
+    const nota = cfg => porneste(Object.assign({ panou }, cfg)).document.querySelector('.' + cls);
+    const n = nota({ ai: 'https://ai.test/' });
+    assert.match(n.textContent, /Doar cele de la „Întreabă AI-ul”/); assert.equal(n.title, '');
+    assert.equal(nota({ ai: false }).textContent, 'Nu e inteligență artificială.');
+  }
+});
+
 test('„Pentru părinți”: din buton sau scris, numai când AI-ul e pornit', () => {
   const w = porneste({ ai: 'https://ai.test/' });
   buton(w, NECUNOSCUT);
-  [...w.document.querySelectorAll('.helper-pop button')].find(b => b.textContent === 'Pentru părinți').click();
+  const det = w.document.querySelector('.helper-pop details.rb-parinti');
+  assert.equal(det.open, false); det.querySelector('summary').click();
+  assert.match(det.textContent, /nu salvăm întrebările/);
+  assert.ok(w.document.querySelector('.helper-pop .rb-ai'), 'întrebarea și butonul rămân');
+  w.Robotel.ask('Pentru părinți');
   assert.match(w.document.querySelector('.helper-pop').textContent, /nu salvăm întrebările/);
   const fara = porneste({ ai: false }); fara.Robotel.ask('Pentru părinți');
   assert.doesNotMatch(fara.document.querySelector('.helper-pop').textContent, /nu salvăm întrebările/);
