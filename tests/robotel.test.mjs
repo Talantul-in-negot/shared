@@ -116,3 +116,20 @@ test('fără calculator, un calcul merge la Matematică înaintea cuvintelor apl
   const w = porneste({ app: 'germana', aplicatiaIntai: true, raspunde: () => ({ noduri: [], gasit: true }) });
   assert.match(spune(w, 'cât face 3+4'), /Matematică/); assert.doesNotMatch(spune(w, 'cum se spune 21'), /Matematică/);
 });
+
+test('robotul 3D: la calculator vine singur după încărcare, pe telefon abia când elevul deschide robotul', async () => {
+  const cere3D = async (tactil, deschide) => {
+    const w = new JSDOM('<!doctype html><body><main></main></body>', { url: 'https://exemplu.test/', runScripts: 'outside-only', pretendToBeVisual: true }).window;
+    ferestre.push(w);
+    w.matchMedia = q => ({ matches: tactil && q.includes('coarse'), addEventListener() {} });
+    w.eval(COD); w.Robotel.init({ three: 'https://exemplu.test/three.js' });
+    await new Promise(r => setTimeout(r, 1300));
+    const inainte = w.document.querySelectorAll('script[src*=three]').length;
+    if (!deschide) return inainte;
+    w.Robotel.open(); w.Robotel.close(); w.Robotel.open();
+    await new Promise(r => setTimeout(r, 1300));
+    return [inainte, w.document.querySelectorAll('script[src*=three]').length];
+  };
+  assert.equal(await cere3D(false), 1);
+  assert.deepEqual(await cere3D(true, true), [0, 1]);
+});

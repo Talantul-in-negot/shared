@@ -54,6 +54,8 @@ body{background:transparent;font-family:"Nunito","Trebuchet MS","Segoe UI",syste
 .parade{display:none}
 
 /* foaia de lucru rămâne liniștită, ca textul să se citească ușor */
+/* până vin lecțiile, foaia goală și subsolul nu se văd: altfel subsolul apare sus și sare în jos */
+main:empty,main:empty~.foot{visibility:hidden}
 main{background:color-mix(in srgb,var(--bg) 88%,transparent);border-radius:26px;margin-top:16px;margin-bottom:18px;box-shadow:0 10px 30px rgba(20,30,60,.14)}
 @media(max-width:1020px){main{margin-left:8px;margin-right:8px}}
 .foot{background:color-mix(in srgb,var(--bg) 90%,transparent);color:var(--ink);padding:14px 90px 150px 16px}
