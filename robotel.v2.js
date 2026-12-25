@@ -633,7 +633,7 @@
     }
 
     // ---------- mascota ----------
-    let laPrimaDeschidere = null; // robotul 3D, pe telefon și cu economizorul de date
+    let laPrimaDeschidere = null; // robotul 3D, cu economizorul de date
     let mascot = typeof cfg.mascota === 'string' ? document.querySelector(cfg.mascota) : cfg.mascota;
     const ownMascot = !mascot; // clasele de stare (happy/worry/hop) le pune doar pe mascota lui
     if (!mascot) {
@@ -1357,8 +1357,7 @@
       trezeste();
     }
     if (cfg.treiD) {
-      // robotul desenat e deja pe pagină; cel 3D (600 KB) vine după ce pagina s-a încărcat. Pe telefon și tabletă pornirea lui ține pagina pe loc,
-      // așa că vine abia când elevul deschide robotul (după ce fereastra s-a desenat); la fel cu economizorul de date
+      // robotul desenat e deja pe pagină; cel 3D (600 KB) vine după ce pagina s-a încărcat, iar cu economizorul de date, numai când elevul deschide robotul
       let cerut = false;
       const adu3D = () => {
         if (cerut) return; cerut = true;
@@ -1366,8 +1365,7 @@
         const s = document.createElement('script'); s.async = true; s.src = cfg.three || THREE_URL; s.onload = () => window.THREE && init3D(); s.onerror = () => {}; document.head.append(s);
       };
       const linistit = () => window.requestIdleCallback ? requestIdleCallback(adu3D, { timeout: 3000 }) : setTimeout(adu3D, 600);
-      const ecranTactil = !!window.matchMedia && matchMedia('(pointer: coarse)').matches;
-      if (ecranTactil || (navigator.connection || {}).saveData) laPrimaDeschidere = () => setTimeout(linistit, 300);
+      if ((navigator.connection || {}).saveData) laPrimaDeschidere = () => setTimeout(linistit, 300);
       else if (window.THREE) adu3D();
       else if (document.readyState === 'complete') linistit();
       else addEventListener('load', linistit, { once: true });
