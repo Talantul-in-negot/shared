@@ -412,7 +412,7 @@
     if (/\b(deschide|arata|afiseaza|vreau sa vad|vezi)\b/.test(n) && /statistic/.test(n)) {
       if (typeof innerWidth !== 'undefined' && innerWidth < 700 && R.close) R.close();
       API.deschide({ app: curent });
-      return { gasit: true, noduri: [h('div', { class: 'helper-card' }, h('p', {}, '📊 Am deschis statisticile.'))] };
+      return { gasit: true, noduri: [h('div', { class: 'helper-card' }, h('button', { type: 'button', class: 'btn sec', onclick: () => { if (innerWidth < 700 && R.close) R.close(); API.deschide({ app: curent }); } }, '📊 Deschide statisticile'))] };
     }
     const lista = toate ? aplicatii() : (are(curent) ? [{ app: curent, e: eticheta }] : []);
     const deschide = app => h('button', { type: 'button', class: 'btn sec', onclick: () => { if (innerWidth < 700 && R.close) R.close(); API.deschide({ app }); } }, '📊 Deschide statisticile');
