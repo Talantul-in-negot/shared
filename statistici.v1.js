@@ -497,6 +497,7 @@
 .st-bula b,.st-bula span{display:block}
 .st-bula[hidden]{display:none}
 .st-cifrele summary{cursor:pointer;font-size:.9rem;font-weight:600;padding:6px 0}
+.st-pliat{margin-top:10px}.st-pliat>summary{font-size:1rem;font-weight:800;padding:8px 0}
 @media print{.st-fond{position:static;background:none}.st-x,.st-jos,.st-tab,.st-reia,.st-mut,.st-acti{display:none}}
 @media print{body:has(>.st-fond)>:not(.st-fond){display:none!important}}`;
 
@@ -549,7 +550,8 @@
     return [...cap, cutie, tabel];
   }
 
-  function ecran(f, app, h, redeseneaza, perioada, setP, pornesteReluare, vedere, setV) {
+  function ecran(f, app, h, redeseneaza, perioada, setP, pornesteReluare, vedere, setV, deschise) {
+    const pliat = (k, titlu, ...kids) => h('details', Object.assign({ class: 'st-cifrele st-pliat', ontoggle: e => { deschise[k] = e.target.open; } }, deschise[k] ? { open: '' } : {}), h('summary', {}, titlu), ...kids);
     const r = rezumat(app);
     const corp = [];
     if (!r.n) { corp.push(h('div', { class: 'st-gol' }, 'Încă nu ai răspuns la nimic în această aplicație. Fă un exercițiu sau un test și revino.')); return corp; }
@@ -564,20 +566,20 @@
     } else corp.push(h('p', {}, h('small', {}, '📈 Graficul cu progresul în timp apare după a doua zi de exersat.')));
     corp.push(h('p', { class: 'st-gol' }, '📱 Datele sunt de pe acest dispozitiv: sunt citite din memoria locală a browserului (nu din cont și nu din cache-ul aplicației). Pe alt telefon sau după ce ștergi datele browserului nu apar singure; le poți muta cu „Mută pe alt aparat”, mai jos.'));
     if (r.sectiuni.length) {
-      corp.push(h('h3', {}, 'Pe secțiuni'));
-      r.sectiuni.forEach(s => corp.push(h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
-        h('div', { class: 'st-bara', role: 'img', 'aria-label': s.s + ': ' + s.pct + '% corecte' }, h('i', { style: 'width:' + s.pct + '%' })))));
+      corp.push(pliat('sectiuni', 'Pe secțiuni (' + r.sectiuni.length + ')', ...r.sectiuni.map(s => h('div', { class: 'st-rand' }, h('span', {}, s.s), h('b', {}, s.ok + '/' + s.n + ' · ' + s.pct + '%'),
+        h('div', { class: 'st-bara', role: 'img', 'aria-label': s.s + ': ' + s.pct + '% corecte' }, h('i', { style: 'width:' + s.pct + '%' }))))));
     }
     const P = { azi: ['Azi', r.greseliAzi, 'Nicio greșeală azi. Bravo!'], sapt: ['Ultimele 7 zile', r.greseliSapt, 'Nicio greșeală în ultimele 7 zile. Bravo!'], toate: ['De reluat', r.deReluat.filter(g => !g.m || r.scadente.includes(g)), 'Nicio greșeală de reluat. Bravo!'] };
     const per = P[perioada] ? perioada : 'toate', lg = P[per][1];
     corp.push(h('h3', {}, 'Greșeli'));
     if (r.scadente.length) corp.push(h('button', { type: 'button', class: 'st-reia', onclick: pornesteReluare }, '🔁 Reia greșelile (' + Math.min(r.scadente.length, 20) + ')'));
     else if (r.deReluat.length) corp.push(h('p', { class: 'st-gol' }, (r.deReluat.every(g => g.m) ? 'Toate greșelile sunt stăpânite 🎉' + (r.urmatoarea ? ' Verificăm dacă le mai știi ' : '') : 'Nimic de reluat acum. Următoarea reluare: ') + (r.urmatoarea ? new Date(r.urmatoarea).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : '')));
-    corp.push(h('div', { class: 'st-tab' }, ...Object.keys(P).map(k => h('button', { type: 'button', 'aria-pressed': String(k === per), onclick: () => { setP(k); redeseneaza(); } }, P[k][0] + ' (' + P[k][1].length + ')'))));
-    if (!lg.length) corp.push(h('div', { class: 'st-gol' }, P[per][2]));
-    lg.slice(0, 30).forEach(g => corp.push(h('div', { class: 'st-gr' }, h('b', {}, ...marcat(h, g.q)),
+    const lista = [h('div', { class: 'st-tab' }, ...Object.keys(P).map(k => h('button', { type: 'button', 'aria-pressed': String(k === per), onclick: () => { setP(k); redeseneaza(); } }, P[k][0] + ' (' + P[k][1].length + ')')))];
+    if (!lg.length) lista.push(h('div', { class: 'st-gol' }, P[per][2]));
+    lg.slice(0, 30).forEach(g => lista.push(h('div', { class: 'st-gr' }, h('b', {}, ...marcat(h, g.q)),
       g.a ? h('small', {}, 'Ai răspuns: ', ...marcat(h, g.a)) : null, g.c ? h('small', {}, 'Corect: ', ...marcat(h, g.c)) : null,
       h('small', {}, g.s + (g.n > 1 ? ' · greșită de ' + g.n + ' ori' : '') + (g.m ? ' · stăpânită ✔' : g.r ? ' · corectată între timp' : '')))));
+    corp.push(pliat('greseli', 'Vezi greșelile', ...lista));
     return corp;
   }
   function deschide(o) {
@@ -596,7 +598,7 @@
       const b = [...fer.querySelectorAll('button')], prim = b[0], ultim = b[b.length - 1], a = document.activeElement;
       if (e.shiftKey ? a === prim || !fer.contains(a) : a === ultim || !fer.contains(a)) { e.preventDefault(); (e.shiftKey ? ultim : prim).focus(); } };
     inchideAcum = inchide;
-    const corp = h('div', { class: 'st-corp' }); let perioada = 'azi', vedere = null, reia = null, muta = false;
+    const corp = h('div', { class: 'st-corp' }); let perioada = 'azi', vedere = null, reia = null, muta = false; const deschise = {};
     function pornesteReluare() {
       const lista = rezumat(app).scadente.slice(0, 20).map(g => g.k);
       if (lista.length) { reia = { app, lista, i: 0, stiute: 0, nu: 0, arata: false, ales: null }; deseneaza(); }
@@ -685,8 +687,8 @@
         h('small', {}, 'Fișierul se păstrează la tine; îl poți încărca pe alt telefon sau browser. Nu cuprinde contul din „Citim împreună” și nici baza aplicației de germană.'));
       if (muta) { corp.replaceChildren(...mutarea()); return; }
       if (reia) { corp.replaceChildren(...sesiune().filter(Boolean)); return; }
-      corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza, perioada, k => { perioada = k; }, pornesteReluare, vedere, k => { vedere = k; deseneaza(); }),
-        r.n ? h('div', { class: 'st-jos' }, h('button', { type: 'button', onclick: () => window.print() }, '🖨️ Tipărește'),
+      corp.replaceChildren(...[taburi, ...ecran(fer, app, h, deseneaza, perioada, k => { perioada = k; }, pornesteReluare, vedere, k => { vedere = k; deseneaza(); }, deschise),
+        r.n ? h('div', { class: 'st-jos' }, h('button', { type: 'button', onclick: () => { corp.querySelectorAll('details').forEach(d => { d.open = true; }); window.print(); } }, '🖨️ Tipărește'),
           h('button', { type: 'button', onclick: () => { if (confirm('Ștergi statisticile pentru ' + (r.e || app) + '? Nu se poate anula.')) { sterge(app); if (!(o.app || curent)) { const ramase = aplicatii(); app = ramase[0] ? ramase[0].app : app; } deseneaza(); } } }, 'Șterge statisticile')) : null, mut].filter(Boolean));
     }
     fer.append(h('div', { class: 'st-cap' }, h('h2', {}, '📊 Statisticile tale'), h('button', { type: 'button', class: 'st-x', 'aria-label': 'Închide', onclick: inchide }, '✕')), corp);
